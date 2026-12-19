@@ -1,0 +1,58 @@
+name: Check repro contracts
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
+      - name: Verify every */repro.py guards airlean.repro.contract before library imports
+        run: |
+          python3 - <<'PY'
+          import ast, sys
+          from pathlib import Path
+
+          CONTRACT = "airlean.repro.contract"
+
+          def guarded(node):
+              if not (isinstance(node, ast.Try) and len(node.body) == 1
+                      and isinstance(node.body[0], ast.ImportFrom)
+                      and node.body[0].module == CONTRACT and len(node.handlers) == 1):
+                  return False
+              h = node.handlers[0]
+              body = ast.unparse(h)
+              return (h.type is not None and ast.unparse(h.type) == "ImportError"
+                      and "CANNOT RUN" in body and ast.unparse(h.body[-1]) == "sys.exit(2)")
+
+          repros = sorted(Path(".").glob("*/repro.py"))
+          assert len(repros) > 10, f"expected >10 repros, found {len(repros)}"
+          bad = {}
+          for p in repros:
+              tree = ast.parse(p.read_text(encoding="utf-8"))
+              errs = []
+              for node in tree.body:
+                  if guarded(node):
+                      break
+                  names = ([a.name for a in node.names] if isinstance(node, ast.Import) else
+                           [node.module] if isinstance(node, ast.ImportFrom) else [])
+                  if names and all(n.split(".")[0] in sys.stdlib_module_names for n in names):
+                      continue
+                  if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+                      continue
+                  if isinstance(node, ast.Expr) and "sys.path" in ast.unparse(node):
+                      continue
+                  errs.append(ast.unparse(node).splitlines()[0])
+              else:
+                  errs.append(f"missing guarded `from {CONTRACT} import ...`")
+              if errs:
+                  bad[p.parent.name] = errs
+          assert not bad, bad
+          print(f"OK: {len(repros)} repro.py files follow the contract.")
+          PY
