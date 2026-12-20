@@ -93,13 +93,23 @@ int main(int argc, char ** argv) {
         g_cont = 1;
         float * rr = run(cpu, argc, argv, &nr);
         g_cont = 0;
-        double d = 0;
-        for (size_t i = 0; i < nc; i++) d = fmax(d, fabs((double) rc[i] - rr[i]));
-        printf("max |CPU - CPU on contiguous copies of the inputs| = %g\n", d);
+        if (rr && nr == nc) {
+            double d = 0;
+            for (size_t i = 0; i < nc; i++) d = fmax(d, fabs((double) rc[i] - rr[i]));
+            printf("max |CPU - CPU on contiguous copies of the inputs| = %g\n", d);
+        } else {
+            printf("contiguous CPU reference skipped (rr=%p, nr=%zu, nc=%zu)\n", (void *) rr, nr, nc);
+        }
         free(rr);
     }
     float * rm = run(mtl, argc, argv, &nm);
     if (!rc || !rm) return 0;
+    if (nm != nc) {
+        fprintf(stderr, "output size mismatch: metal=%zu cpu=%zu\n", nm, nc);
+        free(rc);
+        free(rm);
+        return 2;
+    }
     double maxerr = 0, maxref = 0;
     for (size_t i = 0; i < nc; i++) {
         maxerr = fmax(maxerr, fabs((double) rc[i] - rm[i]));

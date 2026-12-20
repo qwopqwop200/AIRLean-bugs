@@ -30,7 +30,7 @@ except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, neve
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 
-CASES = ["qmm_t_f32_K48", "qmm_n_f16_N16", "control_K64_N64"]
+CASES = ["qmm_t_f32_K48", "qmm_n_f16_N16", "control_t_f32_K64_N64", "control_n_f16_K64_N64"]
 
 
 def child():
@@ -52,7 +52,7 @@ def child():
     run(CASES[0], 40, 64, 48, True, mx.float32)
     run(CASES[1], 40, 16, 64, False, mx.float16)
     run(CASES[2], 40, 64, 64, True, mx.float32)
-    run(CASES[2], 40, 64, 64, False, mx.float16)
+    run(CASES[3], 40, 64, 64, False, mx.float16)
 
 
 def check_a(mx, np):
@@ -104,12 +104,14 @@ def main():
                              f"{h[0][2]} in {h[0][0]}" if h else "no shader-validation error"))
     if p.returncode != 0:
         print(p.stderr[-3000:])
+        cannot_run(f"child exit status {p.returncode}")
     if set(CASES) - done:
         cannot_run(f"child exit status {p.returncode}; cases not finished: {sorted(set(CASES) - done)}")
     b = [c for c in CASES[:2] if any("nvfp4_qmm_" in k for k, _, _ in hits[c])]
-    b_ok = bool(b) and not hits[CASES[2]]
+    controls_clean = not hits[CASES[2]] and not hits[CASES[3]]
+    b_ok = bool(b) and controls_clean
     reproduced(a or b_ok, observed=f"A (NaN from the over-read scale): {a}; B (invalid loads): {b}, "
-                                   f"control clean = {not hits[CASES[2]]}",
+                                   f"control clean = {controls_clean}",
                expected="finite GPU output equal to the CPU stream, no shader-validation error")
 
 

@@ -135,6 +135,7 @@ def main():
                              f"{h[0][2]} in {h[0][0]}" if h else "no shader-validation error"))
     if p.returncode != 0:
         print(p.stderr[-3000:])
+        cannot_run(f"child exit status {p.returncode}")
     if set(CASES) - done:
         cannot_run(f"child exit status {p.returncode}; cases not finished: {sorted(set(CASES) - done)}")
     b = [c for c in CASES[:4] if any("nvfp4_gather_qmm_" in k for k, _, _ in hits[c])]

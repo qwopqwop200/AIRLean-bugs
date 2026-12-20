@@ -53,7 +53,7 @@ for ds in (64, 16, 48):
     es = mx.abs(s - s_ref).max().item()
     err[ds] = max(ey, es)
     print(f"state size {ds:3d}: max |gpu - ref| output {ey:.3g}, new state {es:.3g}")
-bad = [ds for ds in (16, 48) if err[ds] > 1e-2]
+bad = [ds for ds in (16, 48) if not (err[ds] <= 1e-2)]
 reproduced(bad == [16, 48] and err[64] < 1e-3,
            observed=f"wrong for state sizes {bad}; control (64) error {err[64]:.3g}",
            expected="GPU decode step equal to ssm_attn on the CPU (error < 1e-3) for every state size")

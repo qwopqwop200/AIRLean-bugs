@@ -3,7 +3,13 @@
 # SOLVE_TRI with n > 2048: the Metal threadgroup buffer (32 * n bytes) exceeds 64 KiB and the result is wrong.
 # Builds repro_solve_tri.c (same graph on CPU and Metal, both checked against float64) and runs it.
 set -u
-SRC=$(cd "$1" && pwd); OUT=${2:-$(mktemp -d)}
+if [ "$#" -lt 1 ]; then
+    echo "usage: $0 <llama.cpp checkout> [out dir] [n ...]" >&2
+    exit 2
+fi
+SRC=$(cd "$1" && pwd) || exit 2
+OUT=${2:-$(mktemp -d)}
+mkdir -p "$OUT" || exit 2
 HERE=$(cd "$(dirname "$0")" && pwd)
 echo "llama.cpp $(git -C "$SRC" describe --tags --always 2>/dev/null) ($(git -C "$SRC" rev-parse --short HEAD 2>/dev/null))"
 clang -O1 -std=c11 -I "$SRC/ggml/include" -o "$OUT/repro_solve_tri" "$HERE/repro_solve_tri.c" \

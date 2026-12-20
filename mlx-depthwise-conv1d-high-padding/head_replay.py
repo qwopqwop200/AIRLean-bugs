@@ -61,13 +61,18 @@ def main():
         ds = record([str(mlx_python), str(HERE / "repro.py")], Path(td) / "r.jsonl",
                     snapshot=True, check=False)
         ds = [d for d in ds if d.kernel.startswith("depthwise_conv_1d")][:1]   # the GPU stream call
+        if not ds:
+            raise SystemExit("no depthwise_conv_1d dispatch recorded")
         head = AirIndex([mlx_air_dir / "ll"])
+        head_ll = head.find(ds[0].kernel)
+        if head_ll is None:
+            raise SystemExit(f"kernel {ds[0].kernel} not found in {mlx_air_dir / 'll'}")
         dm = copy.deepcopy(ds[0])
         dm.bytes_args = list(dm.bytes_args) + [BytesBinding(5, struct.pack("<i", L)),
                                                BytesBinding(6, struct.pack("<i", 0)),
                                                BytesBinding(7, struct.pack("<?", False))]
         for tag, d, cf in (("shipped 0.32.5", ds[0], None),
-                           (f"main {commit}", dm, lambda d: str(head.find(d.kernel)))):
+                           (f"main {commit}", dm, lambda _d: str(head_ll))):
             for validate in (False, True):
                 r = check_dispatches([d], validate=validate, dedupe=False, code_for=cf, keep_outputs=not validate)[0]
                 if not validate:
