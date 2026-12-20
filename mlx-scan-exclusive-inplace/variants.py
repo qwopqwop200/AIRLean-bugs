@@ -1,5 +1,5 @@
 """For each MLX scan fuzz repro: GPU vs MLX CPU backend for the original case and variants.
-usage: python scan_variants.py findings.jsonl [more.jsonl]  -> one line per finding"""
+usage: python variants.py findings.jsonl [more.jsonl]  -> one line per finding"""
 import json, re, sys, types
 import numpy as np
 import mlx.core as mx

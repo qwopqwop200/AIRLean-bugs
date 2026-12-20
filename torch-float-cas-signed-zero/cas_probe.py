@@ -1,6 +1,9 @@
-"""Single-thread probe of atomic<float> compare_exchange semantics on this GPU."""
-import struct, sys
-sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2]))
+"""Single-thread probe of atomic<float> compare_exchange semantics on this GPU.
+
+Requires an AIRLean checkout on PYTHONPATH:
+  PYTHONPATH=/path/to/AIRLean python torch-float-cas-signed-zero/cas_probe.py
+"""
+import struct
 from airlean.dispatch import Dispatch, BufferBinding
 from airlean.gpu.runner import run_on_gpu
 SRC = r'''

@@ -1,7 +1,7 @@
 """tinygrad 0.14.0: `a.assign(a.pad(((1, 0),))[:N])` (shift right by one) runs in place, so each
 element is read by one thread and written by another with no ordering: a data race on the GPU.
 
-    python repro.py      # exit status (airlean/repro/contract.py): 1 if a wrong result shows
+    python repro.py      # exit status (repro_contract.py): 1 if a wrong result shows
 
 With NOOPT=1 (one element per thread) about one run in four gives wrong elements on an M4 Pro:
 element i receives a[i-2], the value its left neighbour had already written. The default opts
@@ -11,10 +11,10 @@ both); wrong values were not seen with them in 50 runs.
 import pathlib
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import cannot_run, need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import cannot_run, need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 

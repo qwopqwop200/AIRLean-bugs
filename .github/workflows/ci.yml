@@ -5,21 +5,29 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
-      - name: Verify every */repro.py guards airlean.repro.contract before library imports
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify every */repro.py guards repro_contract before library imports
         run: |
           python3 - <<'PY'
           import ast, sys
           from pathlib import Path
 
-          CONTRACT = "airlean.repro.contract"
+          CONTRACT = "repro_contract"
 
           def guarded(node):
               if not (isinstance(node, ast.Try) and len(node.body) == 1
@@ -55,4 +63,102 @@ jobs:
                   bad[p.parent.name] = errs
           assert not bad, bad
           print(f"OK: {len(repros)} repro.py files follow the contract.")
+          PY
+
+      - name: Dry-run every */repro.py with AIRLEAN_REPRO_DRY=1
+        run: |
+          python3 - <<'PY'
+          import os, subprocess, sys
+          from pathlib import Path
+
+          repros = sorted(Path(".").glob("*/repro.py"))
+          assert len(repros) > 10, f"expected >10 repros, found {len(repros)}"
+          env = dict(os.environ, AIRLEAN_REPRO_DRY="1")
+          bad = {}
+          for p in repros:
+              r = subprocess.run([sys.executable, str(p)], env=env, capture_output=True, text=True, timeout=30)
+              if r.returncode != 2 or "CANNOT RUN: dry run (AIRLEAN_REPRO_DRY=1)" not in r.stdout:
+                  bad[str(p)] = (r.returncode, r.stdout.strip(), r.stderr.strip())
+          assert not bad, bad
+          print(f"OK: {len(repros)} repro.py files exit 2 under AIRLEAN_REPRO_DRY=1.")
+          PY
+
+      - name: Compile-check all Python files
+        run: |
+          python3 - <<'PY'
+          import py_compile
+          from pathlib import Path
+
+          files = sorted(p for p in Path(".").rglob("*.py") if ".git" not in p.parts)
+          assert files, "no .py files found"
+          for p in files:
+              py_compile.compile(str(p), doraise=True)
+          print(f"OK: {len(files)} Python files compiled cleanly.")
+          PY
+
+      - name: Scan for machine-local paths and secrets
+        run: |
+          python3 - <<'PY'
+          import re, subprocess
+          from pathlib import Path
+
+          patterns = [
+              re.compile("/" + "Users/"),
+              re.compile("/" + "home/"),
+              re.compile("AIRLEAN" + "_PRIVATE"),
+              re.compile("gh" + "p_[A-Za-z0-9]{20,}"),
+              re.compile("github_" + "pat_[A-Za-z0-9_]{20,}"),
+              re.compile("AK" + "IA[0-9A-Z]{16}"),
+              re.compile("s" + "k-[A-Za-z0-9]{20,}"),
+          ]
+          tracked = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          hits = []
+          for rel in tracked:
+              p = Path(rel)
+              try:
+                  text = p.read_text(encoding="utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
+              for lineno, line in enumerate(text.splitlines(), 1):
+                  for pat in patterns:
+                      if pat.search(line):
+                          hits.append(f"{rel}:{lineno}: matched {pat.pattern!r}")
+          assert not hits, "\n".join(hits)
+          print(f"OK: scanned {len(tracked)} tracked files; no local paths or secrets found.")
+          PY
+
+      - name: Check relative markdown links
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+          FENCE_RE = re.compile(r"^\s*```")
+          INLINE_CODE_RE = re.compile(r"`[^`]*`")
+
+          md_files = sorted(p for p in Path(".").rglob("*.md") if ".git" not in p.parts)
+          assert md_files, "no .md files found"
+          broken = []
+          for md in md_files:
+              in_fence = False
+              for lineno, raw in enumerate(md.read_text(encoding="utf-8").splitlines(), 1):
+                  if FENCE_RE.match(raw):
+                      in_fence = not in_fence
+                      continue
+                  if in_fence:
+                      continue
+                  line = INLINE_CODE_RE.sub("", raw)
+                  for m in LINK_RE.finditer(line):
+                      target = m.group(1).strip().split()[0].strip("<>")
+                      if not target or target.startswith(("#", "http://", "https://", "mailto:")):
+                          continue
+                      path_part = target.split("#", 1)[0].split("?", 1)[0]
+                      if not path_part:
+                          continue
+                      resolved = (md.parent / path_part).resolve()
+                      if not resolved.exists():
+                          broken.append(f"{md}:{lineno}: broken link {target!r}")
+          assert not broken, "\n".join(broken)
+          print(f"OK: checked relative markdown links across {len(md_files)} files.")
           PY

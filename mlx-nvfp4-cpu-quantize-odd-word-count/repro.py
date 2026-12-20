@@ -7,16 +7,16 @@ The fallback in `mlx/ops.cpp` (`fp_quantize`, used by the CPU stream) packs the 
 quantizes them. The CPU stream raises "[reshape] Cannot reshape array of size 144 into shape
 (4,4,8)" (dequantize likewise).
 
-Exit status (airlean/repro/contract.py): 1 = the CPU stream raises on a shape the GPU accepts;
+Exit status (repro_contract.py): 1 = the CPU stream raises on a shape the GPU accepts;
 0 = both streams agree; 2 = cannot run.
 """
 import pathlib
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import cannot_run, need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import cannot_run, need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 

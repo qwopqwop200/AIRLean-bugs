@@ -11,12 +11,12 @@ not a defect.  (torch 2.9.1's MPS kernel computes the variance differently and r
 = ulp/0 or small finite values for the same rows: also valid roundings of 0/0.)  With eps = 0
 and a zero-variance row every output is a legitimate float32 evaluation, so the exit status is
 decided only by the well-posed case eps = 1e-5: exit 1 if MPS is farther from the exact 0 than
-the rounding of the mean allows. Exit status: airlean/repro/contract.py."""
+the rounding of the mean allows. Exit status: repro_contract.py."""
 import pathlib, sys
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 

@@ -9,12 +9,12 @@ FLT_MAX), so the overflow is in an internal intermediate of MPS's algorithm (e.g
 transform that combines several inputs and taps before multiplying); (3) halving x (the exact
 result simply halves) removes all wrong elements; (4) a single-output-channel conv on MPS (a
 different algorithm choice) computes the same element correctly.
-Exit status (airlean/repro/contract.py): 1 if the symptom (non-finite where exact finite) reproduces."""
+Exit status (repro_contract.py): 1 if the symptom (non-finite where exact finite) reproduces."""
 import os, pathlib, sys
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 

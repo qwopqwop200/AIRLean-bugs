@@ -6,12 +6,16 @@ The patched header is inlined into every Metal library Inductor compiles in this
 place of `#include <c10/metal/reduction_utils.h>`), then repro.py's cases are rerun.
 Exit status 0 when every case matches the CPU.
 """
+import atexit
 import os
 import re
+import shutil
 import sys
 import tempfile
 
-os.environ["TORCHINDUCTOR_CACHE_DIR"] = tempfile.mkdtemp(prefix="inductor_cache_")
+_cache = tempfile.mkdtemp(prefix="inductor_cache_")
+atexit.register(shutil.rmtree, _cache, ignore_errors=True)
+os.environ["TORCHINDUCTOR_CACHE_DIR"] = _cache
 
 import torch  # noqa: E402
 import torch._inductor.runtime.runtime_utils as ru  # noqa: E402

@@ -15,7 +15,7 @@
 - Severity: low (an exception on the CPU stream, no wrong data).
 - How found: comparing GPU and CPU nvfp4 quantize with and without `global_scale` while
   hunting MLX main's changed fp_quantized kernels.
-- Run: `python triage/mlx-nvfp4-cpu-quantize-odd-word-count/repro.py`.
+- Run: `python mlx-nvfp4-cpu-quantize-odd-word-count/repro.py`.
 
 ## Status upstream
 

@@ -1,14 +1,14 @@
 """BUGS.md N11: float32 scatter_reduce / index_reduce on MPS lose updates at signed zeros.
 
 index_reduce shows it on every run; scatter_reduce only intermittently (more under GPU load).
-Exit status (airlean/repro/contract.py): 1 if a case is wrong while the controls are exact; 2 if
+Exit status (repro_contract.py): 1 if a case is wrong while the controls are exact; 2 if
 index_reduce (the case that shows it every run) is not implemented on MPS.
 """
 import pathlib, sys
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import cannot_run, need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import cannot_run, need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 

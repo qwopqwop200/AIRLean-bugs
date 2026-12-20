@@ -5,13 +5,13 @@ argument as an empty output and calls empty_tensor_restride(Contiguous) on it wh
 channels-last. max_pool2d_with_indices_backward passes the *populated* indices saved by the
 forward pass, so after any backward the user's / autograd's indices tensor keeps its data
 but gets contiguous strides: its values are permuted.
-Exit status (airlean/repro/contract.py): 1 if any of the three checks fails on MPS.
+Exit status (repro_contract.py): 1 if any of the three checks fails on MPS.
 """
 import pathlib, sys
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 

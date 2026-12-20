@@ -8,16 +8,16 @@ broadcast batch B. Only the first x.size() / K output rows are written; the othe
 the output buffer held (zeros, stale values, NaN). The CPU stream and sorted_indices=False are
 correct. `gather_mm` (unquantized) broadcasts `a` before its sorted kernel (`gather_mm_rhs`).
 
-Exit status (airlean/repro/contract.py): 1 = the GPU result with sorted_indices=True is wrong
+Exit status (repro_contract.py): 1 = the GPU result with sorted_indices=True is wrong
 (the control without sorted_indices is right); 0 = not reproduced; 2 = cannot run.
 """
 import pathlib
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 

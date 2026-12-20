@@ -40,7 +40,7 @@ the sorted path when x's batch is broadcast).
 
 ## How it was found
 
-`airlean fuzz --lib mlx --ops fp_gather_qmm` after this pass extended the generator with a
+`airlean dev fuzz --lib mlx --ops fp_gather_qmm` after this pass extended the generator with a
 "bcast" kind (lhs_indices omitted, x broadcast against sorted (T, 1) rhs_indices): CONFIRMED
 in the first 3-minute run (205 + 569 hits; NaN and 3.4e38 garbage rows). The affine `gather_qmm` fuzz op added
 in the same pass found it too (4 CONFIRMED in 4 minutes, every one a broadcast-x case, also

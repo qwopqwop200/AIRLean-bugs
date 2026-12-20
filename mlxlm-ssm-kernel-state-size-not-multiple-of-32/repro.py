@@ -15,16 +15,16 @@ yujiepan/mamba2-tiny-random (state_size 8) and onnx-internal-testing/tiny-random
 Reference: `ssm_attn` (the ops path mlx-lm itself uses for prefill and on the CPU) on the CPU
 stream. Control: Ds = 64 on the same path must agree.
 
-Exit status (airlean/repro/contract.py): 1 = the GPU decode step is wrong for Ds in {16, 48} while
+Exit status (repro_contract.py): 1 = the GPU decode step is wrong for Ds in {16, 48} while
 the Ds = 64 control is right; 0 = not reproduced; 2 = cannot run.
 """
 import pathlib
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 

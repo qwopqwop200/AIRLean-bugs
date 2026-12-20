@@ -73,7 +73,7 @@ confirmation (trigger wrong, controls and CPU exact, reference float64).
 ## Reproduce
 
 ```
-triage/ggml-metal-solve-tri-threadgroup-memory-over-64k/run.sh <llama.cpp checkout with build/bin> [out dir] [n ...]
+ggml-metal-solve-tri-threadgroup-memory-over-64k/run.sh <llama.cpp checkout with build/bin> [out dir] [n ...]
 ```
 
 The script builds the self-contained `repro_solve_tri.c` against the checkout's ggml libraries.

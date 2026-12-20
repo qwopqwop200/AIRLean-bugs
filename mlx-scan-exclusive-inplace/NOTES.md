@@ -54,7 +54,7 @@ The CPU backend gives 0 wrong in all cases. Controls are also 0 wrong: inclusive
 
 **3. Kernel comparison with main** (`head_replay.py`, `head_replay_snippet.py`, `output_head_replay.txt`).
 - Setup: recorded with 0.32.5 and replayed on the GPU with exact inputs, with the shipped metallib and with main's AIR (`out/air/mlx-head`, commit 14e9a565, which contains #4966).
-- The `contig_scan` / `strided_scan` signatures are the same in 0.32.5 and main, and `scan.cpp` is byte-identical, so the recorded launches are valid for both. The `data_size` argument already exists in 0.32.5; the signature change noted in docs/symbolic.md is relative to 0.32.4.
+- The `contig_scan` / `strided_scan` signatures are the same in 0.32.5 and main, and `scan.cpp` is byte-identical, so the recorded launches are valid for both. The `data_size` argument already exists in 0.32.5; the signature change is relative to 0.32.4.
 - Results (6 dispatches):
 
   | Kernels | Wrong elements (dispatches in order) |

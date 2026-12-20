@@ -60,7 +60,7 @@ the guard tensor showed the out-of-bounds write.
 ## Reproduce
 
 ```
-triage/ggml-metal-diag-dst-stride-wrong-output/run.sh <llama.cpp checkout with build/bin> [out dir]
+ggml-metal-diag-dst-stride-wrong-output/run.sh <llama.cpp checkout with build/bin> [out dir]
 ```
 
 Builds `repro_diag.c` (with `common.h`) and runs the contiguous control, the row-padded view and

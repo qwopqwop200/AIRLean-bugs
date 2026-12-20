@@ -3,7 +3,7 @@
 Classification: **fixed on main, affects the latest release**. MLX 0.32.5 is wrong (silently);
 main 14e9a56 is correct. The fix is ml-explore/mlx PR #5060, "Fix batch stride in gemm and
 gather_mm", merged 2026-12-09 and not in a release yet. No separate issue is needed. Found by the
-metamorphic layout oracle (`airlean fuzz --oracle metamorphic`, `flip2` layout, which reverses an
+metamorphic layout oracle (`airlean dev fuzz --oracle metamorphic`, `flip2` layout, which reverses an
 axis of an MLX operand: a negative stride).
 
 Apple M4 Pro, macOS 27.2. Outputs: `output_mlx0325.txt`, `output_mlx_main_14e9a56.txt`.
@@ -36,6 +36,6 @@ and gather variants, to `elem_to_loc<int64_t>`.
 
 ## Labelling
 
-`airlean/fuzz/triage.py` KnownBug `mlx#5060` (`last_affected="0.32.5"`): matmul / addmm cases
+`airlean/fuzz/known_bugs.py` KnownBug `mlx#5060` (`last_affected="0.32.5"`): matmul / addmm cases
 where an operand has a negative stride in a batch dimension and there are at least two batch
 dimensions; gather_mm with a negative batch stride (any number of batch dims).

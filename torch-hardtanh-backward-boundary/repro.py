@@ -1,13 +1,13 @@
 """MPS hardtanh_backward (F.hardtanh, F.relu6, nn.ReLU6, nn.Hardtanh) passes the gradient at the
 clamp boundaries x == min_val and x == max_val; CPU and CUDA return 0 there
 (`x <= min || x >= max ? 0 : grad`). relu6 at x == 0 is the common case: e.g. relu6 applied to
-an input that is exactly 0. Exit status (airlean/repro/contract.py): 1 when the MPS gradient
+an input that is exactly 0. Exit status (repro_contract.py): 1 when the MPS gradient
 differs from the CPU gradient."""
 import pathlib, sys
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 
