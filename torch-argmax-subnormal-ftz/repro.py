@@ -8,12 +8,12 @@ flushed-equal values. This is consistent first-occurrence behaviour under flush-
 Part 2 is the real check: random bfloat16/float16/float32 tensors with genuine ties (no
 subnormals), many shapes/axes/strides; exit 1 only if MPS ever returns a non-first index
 among values that are equal after flushing (that would be a real tie-breaking bug).
-Exit status: airlean/repro/contract.py."""
+Exit status: repro_contract.py."""
 import pathlib, sys
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 

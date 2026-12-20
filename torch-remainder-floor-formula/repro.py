@@ -9,14 +9,14 @@ Documented semantics: "Python's modulus operation"; the result has the sign of t
 (c10/metal/utils.h) computes x - y * floor_divide(x, y) in float32, which is NaN for infinite
 divisors and loses everything for large quotients (|result| up to 1e31 for a divisor of 88.7).
 Part B runs main's replacement (pytorch#200267: fmod + sign correction) as a custom Metal kernel
-on the same inputs.  Exit status (airlean/repro/contract.py): 1 if the release reproduces the
+on the same inputs.  Exit status (repro_contract.py): 1 if the release reproduces the
 wrong results."""
 import math, pathlib, sys
 from fractions import Fraction
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 

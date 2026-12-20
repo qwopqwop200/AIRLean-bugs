@@ -18,7 +18,7 @@ Two checks:
      copies are finite.
   B. shader validation (child process, MTL_SHADER_VALIDATION=1): invalid loads in the gather
      kernels for K % 32 == 16 and N % 32 == 16; none for the aligned control (K = N = 64).
-Exit status (airlean/repro/contract.py): 1 = A or B shows the over-read (B's control clean);
+Exit status (repro_contract.py): 1 = A or B shows the over-read (B's control clean);
 0 = neither; 2 = cannot run.
 """
 import os
@@ -27,10 +27,10 @@ import re
 import subprocess
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import cannot_run, need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import cannot_run, need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 

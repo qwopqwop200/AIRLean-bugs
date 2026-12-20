@@ -4,13 +4,13 @@
 # at offset 17179869192"); on this machine the load returns 0. The input gradient is wrong too.
 # The CPU stream and the GPU with mx.contiguous(w) are correct. normalization.cpp passes
 # uint32_t w_stride = w.strides()[0] (-1 -> 4294967295) and the kernels index w[w_stride * i].
-# Exit status (airlean/repro/contract.py): 1 if the GPU with the reversed view differs from the CPU
+# Exit status (repro_contract.py): 1 if the GPU with the reversed view differs from the CPU
 # stream while the GPU with a contiguous copy agrees with it.
 import pathlib, sys
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 

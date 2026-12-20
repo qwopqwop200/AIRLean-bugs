@@ -27,5 +27,5 @@
   shapes and passes because the over-read is silent), then a targeted `airlean check` of the gather
   kernels: CONFIRMED by GPU validation and DEFINITE by the interpreter ("read of 1 bytes at offset
   6144 of buffer(0) 'w', size 6144").
-- Run: `python triage/mlx-fp-gather-qmm-loader-column-oob/repro.py` (exit 1 reproduced, 0 not,
+- Run: `python mlx-fp-gather-qmm-loader-column-oob/repro.py` (exit 1 reproduced, 0 not,
   2 cannot run).

@@ -7,4 +7,4 @@ Found by: manual reading of EmbeddingBag.metal while triaging a SUSPECT same-val
 Evidence: repro.py — index 37 for a 37-row weight returns the row after the tensor (1000.0) with no error; index 38 raises; CPU raises for 37. 2.9.1 has no MPS embedding_bag.
 
 Tool follow-up (implemented): logical tensor extents from host-side shapes are now modelled, and
-stage B catches K1 automatically as `sem oob-tensor` (`DEFINITE`, see `BUGS.md` / `airlean/bench.py`).
+stage B catches K1 automatically as `sem oob-tensor` (`DEFINITE`, see `BUGS.md` / `airlean/dev/bench.py`).

@@ -3,13 +3,13 @@ orders (the running max uses `(m < x) ? x : m`, which never selects NaN, and the
 `isinf(max) ? max : ...`). numpy / SciPy / PyTorch / JAX return NaN for every row containing NaN.
 This records the behaviour; it is not a Metal-specific bug (the CPU backend does the same
 for [inf, nan] and even returns -inf for [-inf, nan]).
-Exit status (airlean/repro/contract.py): 1 if the GPU returns a non-NaN result for a row with NaN
+Exit status (repro_contract.py): 1 if the GPU returns a non-NaN result for a row with NaN
 (the convention is still there), 0 if every such row gives NaN."""
 import pathlib, sys
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 

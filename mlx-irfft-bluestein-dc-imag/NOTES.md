@@ -1,7 +1,7 @@
 # MLX: GPU `irfft` keeps the imaginary part of the DC bin on Bluestein lengths, so `mx.grad` through `rfft` is wrong
 
 Classification: found by AIRLean; public upstream since the pull request ml-explore/mlx#5108
-(closed unmerged), see [BUGS.md](../../BUGS.md) N32. Wrong values on the GPU stream (no error
+(closed unmerged), see [BUGS.md](https://github.com/qwopqwop200/AIRLean/blob/main/BUGS.md) N32. Wrong values on the GPU stream (no error
 raised), CPU stream correct. Medium severity: silently wrong gradients of any real-valued loss through `mx.fft.rfft` / `rfftn` /
 `rfft2` for 753 of the lengths 2..2048 (47, 59, 83, 94, 103, 107, 118, 137, ...), and a wrong
 forward `irfft` of a spectrum whose DC bin is complex (the usual case after multiplying by a
@@ -35,7 +35,7 @@ Affected lengths: exactly the n <= 2048 for which `plan_fft` (`mlx/backend/metal
 0.32.5 / main lines 117-190) chooses Bluestein inside one kernel: n has a prime factor
 p > 13 with p - 1 not {2,3,5,7,11,13}-smooth, or two such factors (e.g. 289 = 17^2). A sweep of
 every n in 2..599 plus 600..9000 step 37 (batch 1 and 2) found 142 failing lengths and the predicate `mlx_fft_inkernel_bluestein` in
-`airlean/fuzz/triage.py` reproduces that set exactly. Larger lengths (four-step / multi-upload
+`airlean/fuzz/known_bugs.py` reproduces that set exactly. Larger lengths (four-step / multi-upload
 Bluestein, n > 2048) and Stockham / Rader lengths are correct. `irfft2` / `irfftn` are affected
 when the last axis has such a length.
 

@@ -6,22 +6,26 @@ finding the first position of a token: (ids == eos).int().argmax(-1). With dynam
 after automatic dynamic shapes kicks in on the second sequence length) the compiled MPS kernel
 returns a later position.
 
-Run: python repro.py  (fresh Inductor cache in a temp dir; exit status: airlean/repro/contract.py,
+Run: python repro.py  (fresh Inductor cache in a temp dir; exit status: repro_contract.py,
 1 if the bug shows)
 """
+import atexit
 import os
 import pathlib
+import shutil
 import sys
 import tempfile
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 
-os.environ["TORCHINDUCTOR_CACHE_DIR"] = tempfile.mkdtemp(prefix="inductor_cache_")
+_cache = tempfile.mkdtemp(prefix="inductor_cache_")
+atexit.register(shutil.rmtree, _cache, ignore_errors=True)
+os.environ["TORCHINDUCTOR_CACHE_DIR"] = _cache
 
 torch = need("torch")
 

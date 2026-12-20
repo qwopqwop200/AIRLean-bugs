@@ -9,14 +9,14 @@ into the output. FFT::vjp of rfft is irfft(cotangent * mask) * n, and the cotang
 loss generally has Im(ct[0]) != 0, so mx.grad through mx.fft.rfft is wrong for those n.
 
 Run: python repro.py
-Exit status (airlean/repro/contract.py): 1 if a check has a GPU error above 1e-3 while the CPU
+Exit status (repro_contract.py): 1 if a check has a GPU error above 1e-3 while the CPU
 stream's is below 1e-5.
 """
 import pathlib, sys
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 

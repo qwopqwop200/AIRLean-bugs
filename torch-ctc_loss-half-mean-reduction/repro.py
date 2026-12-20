@@ -1,12 +1,12 @@
 """F.ctc_loss on MPS with float16/bfloat16 log_probs: reduction='none'/'sum' work,
 reduction='mean' (the default) raises because LossCTC.cpp builds the target-length divisor
 with at::tensor(int64 vector, options) using the half/bfloat16 dtype of the loss.
-Exit status: airlean/repro/contract.py."""
+Exit status: repro_contract.py."""
 import pathlib, sys
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import cannot_run, need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import cannot_run, need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 

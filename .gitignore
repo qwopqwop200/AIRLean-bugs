@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Compiled C / Metal scratch artifacts
+*.o
+*.out
+*.dylib
+*.dSYM/
+*.metallib
+*.air
+
+# macOS & editors
+.DS_Store
+._*
+.idea/
+.vscode/
+*.swp
+*.swo
+*~

@@ -32,7 +32,7 @@ after it is dispatched (7 + 1 recorded launches, deduplicated to 8).
 | Mode | Tests | Failures | Recorded dispatches |
 |---|---|---|---|
 | no recorder | 491/491 passed | 0 | - |
-| current recorder (`airlean.record.record`, the driver's settings) | 491/491 passed | 0 | 491 |
+| current recorder (`airlean.record.recorder.record`, the driver's settings) | 491/491 passed | 0 | 491 |
 | recorder as of the original run | 491/491 passed | 0 | 491 |
 
 GET_ROWS alone also passes without the recorder (258/258) and with the current one (258/258,

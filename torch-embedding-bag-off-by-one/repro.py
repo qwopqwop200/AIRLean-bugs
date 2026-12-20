@@ -2,13 +2,13 @@
 
 EmbeddingBag.metal checks `weight_idx > num_weights` instead of `>=`. Known upstream: fix PR
 pytorch/pytorch#189973 was closed as stale without being merged; main still has `>`.
-Exit status: airlean/repro/contract.py (1: an index >= num_weights is accepted).
+Exit status: repro_contract.py (1: an index >= num_weights is accepted).
 """
 import pathlib, sys
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 

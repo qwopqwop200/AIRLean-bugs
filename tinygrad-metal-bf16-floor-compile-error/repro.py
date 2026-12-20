@@ -3,13 +3,13 @@
     python repro.py            # Device.DEFAULT must be METAL (Apple silicon)
 
 Prints, per op, the result or the first line of the exception, and the CPU device's result.
-Exit status (airlean/repro/contract.py): 1 if an op fails on METAL while trunc (control) works.
+Exit status (repro_contract.py): 1 if an op fails on METAL while trunc (control) works.
 """
 import pathlib, sys
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import cannot_run, need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import cannot_run, need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 

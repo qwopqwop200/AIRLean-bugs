@@ -11,17 +11,17 @@ mlx-lm's DWQ and dynamic quantization (`mlx_lm/quant/dwq.py`, `dynamic_quant.py`
 Reference: the same divergence with mlx ops on the CPU stream. Control: the same kernel source
 with one `threadgroup_barrier(mem_threadgroup)` after the maxima are read is right.
 
-Exit status (airlean/repro/contract.py): 1 = kl_div_loss gives wrong rows on the GPU while the
+Exit status (repro_contract.py): 1 = kl_div_loss gives wrong rows on the GPU while the
 patched kernel does not; 0 = not reproduced; 2 = cannot run.
 """
 import inspect
 import pathlib
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 

@@ -5,12 +5,12 @@ spans more than one block (threadgroup size x N_READS elements for the contiguou
 the exclusive kernels shift every value by one position and overwrite the next block's input
 before it is read. Upstream: ml-explore/mlx#4966 (merged 2026-11-27, after v0.32.5).
 
-Exit status (airlean/repro/contract.py): 1 = GPU wrong while the CPU backend matches numpy."""
+Exit status (repro_contract.py): 1 = GPU wrong while the CPU backend matches numpy."""
 import pathlib, sys
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 try:
-    from airlean.repro.contract import need, reproduced
-except ImportError as e:   # not run from an AIRLean checkout: exit 2, never 1
+    from repro_contract import need, reproduced
+except ImportError as e:   # not run from an AIRLean-bugs checkout: exit 2, never 1
     print(f"CANNOT RUN: {e}", flush=True)
     sys.exit(2)
 
