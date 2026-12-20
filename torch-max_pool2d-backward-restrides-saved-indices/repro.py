@@ -47,7 +47,7 @@ for dev in ["cpu", "mps"]:
 err = (res["cpu"] - res["mps"]).abs().max().item()
 print(f"[2] max_unpool2d(y, idx) after backward: max |mps - cpu| = {err:.4f}")
 seen.append(f"[2] max |mps - cpu| {err:.4f}")
-fails += err > 0
+fails += not (err <= 0)
 
 # 3. double backward of max_pool1d on a (N, L, C) -> (N, C, L) transposed input
 res = {}
@@ -62,7 +62,7 @@ for dev in ["cpu", "mps"]:
 err = (res["cpu"] - res["mps"]).abs().max().item()
 print(f"[3] double backward d<grad_x, w>/dv: max |mps - cpu| = {err:.4f} (values are O(1))")
 print("    cpu:", [round(t, 4) for t in res["cpu"][0, 0].tolist()], " mps:", [round(t, 4) for t in res["mps"][0, 0].tolist()])
-fails += err > 1e-5
+fails += not (err <= 1e-5)
 seen.append(f"[3] max |mps - cpu| {err:.4f}")
 
 reproduced(fails > 0, observed=f"{fails} of 3 checks fail on MPS: " + "; ".join(seen),

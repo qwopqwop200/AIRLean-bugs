@@ -30,7 +30,7 @@ for name, f in [("rms_norm(x, w)", lambda w, s: mx.fast.rms_norm(x, w, 1e-5, str
     gpu_c = np.array(f(wc, mx.gpu))
     print(f"{name}:\n  cpu              {cpu[0].round(4).tolist()}\n  gpu (w[::-1])    {gpu[0].round(4).tolist()}"
           f"\n  gpu (contiguous) {gpu_c[0].round(4).tolist()}\n  max |gpu - cpu| = {np.abs(gpu - cpu).max():.4g}")
-    if np.abs(gpu - cpu).max() > 1e-3 and np.abs(gpu_c - cpu).max() < 1e-4:
+    if not (np.abs(gpu - cpu).max() <= 1e-3) and np.abs(gpu_c - cpu).max() < 1e-4:
         bad.append(f"{name} gpu row 0 {gpu[0].astype(float).round(4).tolist()} vs cpu {cpu[0].astype(float).round(4).tolist()}")
 g = mx.grad(lambda x, w: (mx.fast.rms_norm(x, w, 1e-5) * mx.arange(4)).sum())
 print("rms_norm d/dx max |gpu(w[::-1]) - gpu(contiguous)| =",

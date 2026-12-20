@@ -13,6 +13,8 @@
 #include "ggml-alloc.h"
 #include "ggml-backend.h"
 #include "ggml-cpu.h"
+#include <errno.h>
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -95,7 +97,17 @@ int main(int argc, char ** argv) {
     if (!mtl) { fprintf(stderr, "no Metal backend\n"); return 2; }
     int controls_ok = 1, cpu_ok = 1, trigger_bad = 0;
     for (int t = 0; t < nn; t++) {
-        const int n = argc > 1 ? atoi(argv[t + 1]) : def[t];
+        int n = def[t];
+        if (argc > 1) {
+            errno = 0;
+            char * end = NULL;
+            long v = strtol(argv[t + 1], &end, 10);
+            if (!argv[t + 1][0] || (end && *end != '\0') || errno == ERANGE || v < 1 || v > INT_MAX / K) {
+                fprintf(stderr, "invalid n: %s (expected integer in 1..%d)\n", argv[t + 1], INT_MAX / K);
+                return 2;
+            }
+            n = (int) v;
+        }
         const long smem = ((n + 31) / 32 * 32) * 8L * 4L;
         printf("== n = %d (K = %d): Metal threadgroup memory %ld bytes (%s 64 KiB)\n", n, K, smem, smem > 65536 ? ">" : "<=");
         double * ref = reference(n);

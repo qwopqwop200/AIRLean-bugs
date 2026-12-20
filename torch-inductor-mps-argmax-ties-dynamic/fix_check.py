@@ -17,12 +17,25 @@ _cache = tempfile.mkdtemp(prefix="inductor_cache_")
 atexit.register(shutil.rmtree, _cache, ignore_errors=True)
 os.environ["TORCHINDUCTOR_CACHE_DIR"] = _cache
 
-import torch  # noqa: E402
-import torch._inductor.runtime.runtime_utils as ru  # noqa: E402
+try:
+    import torch  # noqa: E402
+    import torch._inductor.runtime.runtime_utils as ru  # noqa: E402
+except ImportError as e:
+    print(f"CANNOT RUN: {e}", flush=True)
+    sys.exit(2)
+
+if not torch.backends.mps.is_available():
+    print("CANNOT RUN: MPS backend not available", flush=True)
+    sys.exit(2)
 
 print("torch", torch.__version__)
 hdr_path = os.path.join(os.path.dirname(torch.__file__), "include", "c10", "metal", "reduction_utils.h")
-hdr = open(hdr_path).read()
+try:
+    with open(hdr_path, encoding="utf-8") as fh:
+        hdr = fh.read()
+except OSError as e:
+    print(f"CANNOT RUN: {e}", flush=True)
+    sys.exit(2)
 
 FIXED = r"""
 template <typename ARG_T, typename IDX_T>
@@ -43,7 +56,9 @@ for op in ("max", "min"):
         rf"simd_arg{op}\(ARG_T val, IDX_T idx_val\) \{{.*?\n\}}\n", re.S)
     hdr, n = pat.subn(lambda m: FIXED.format(op=op), hdr)
     n_sub += n
-assert n_sub == 2, n_sub
+if n_sub != 2:
+    print(f"CANNOT RUN: expected 2 simd_arg patches in {hdr_path}, applied {n_sub}", flush=True)
+    sys.exit(2)
 hdr = hdr.replace("#pragma once", "")
 
 orig = ru.compile_mps_shader

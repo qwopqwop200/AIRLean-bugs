@@ -43,16 +43,17 @@ print(f"max|x|={X.abs().max().item():.3g} max|w|={W.abs().max().item():.3g} max|
 wrong = ~torch.isfinite(mps) & (ref.abs() < FM)
 cpu_wrong = ~torch.isfinite(cpu) & (ref.abs() < FM)
 print(f"MPS non-finite where exact is finite: {int(wrong.sum())}/{ref.numel()}   CPU: {int(cpu_wrong.sum())}")
-sabs = torch.stack([prod[c, :, h * ref.shape[2] + w_].abs().sum() for c, h, w_ in torch.nonzero(wrong).tolist()])
-print(f"  min over those elements of sum|x*w| / FLT_MAX = {sabs.min().item() / FM:.3g} "
-      f"(< 1: no direct-summation order can overflow there)")
-for c, h, w_ in torch.nonzero(wrong)[:6].tolist():
-    t = prod[c, :, h * ref.shape[2] + w_]
-    print(f"  [c{c},h{h},w{w_}] exact={ref[c, h, w_].item():.4g} mps={mps[c, h, w_].item()} cpu={cpu[c, h, w_].item():.4g} "
-          f"sum|terms|={t.abs().sum().item():.3g}")
-c, h, w_ = torch.nonzero(wrong)[-1].tolist()
-one = F.conv2d(X.to("mps"), W[c:c + 1].to("mps"), None, padding=pad).cpu()[0, 0, h, w_].item() + B[c].item()
-print(f"  [c{c},h{h},w{w_}] exact={ref[c, h, w_].item():.4g}: full conv on MPS gives {mps[c, h, w_].item()}, a 1-output-channel conv on MPS gives {one:.4g}")
+if wrong.any():
+    sabs = torch.stack([prod[c, :, h * ref.shape[2] + w_].abs().sum() for c, h, w_ in torch.nonzero(wrong).tolist()])
+    print(f"  min over those elements of sum|x*w| / FLT_MAX = {sabs.min().item() / FM:.3g} "
+          f"(< 1: no direct-summation order can overflow there)")
+    for c, h, w_ in torch.nonzero(wrong)[:6].tolist():
+        t = prod[c, :, h * ref.shape[2] + w_]
+        print(f"  [c{c},h{h},w{w_}] exact={ref[c, h, w_].item():.4g} mps={mps[c, h, w_].item()} cpu={cpu[c, h, w_].item():.4g} "
+              f"sum|terms|={t.abs().sum().item():.3g}")
+    c, h, w_ = torch.nonzero(wrong)[-1].tolist()
+    one = F.conv2d(X.to("mps"), W[c:c + 1].to("mps"), None, padding=pad).cpu()[0, 0, h, w_].item() + B[c].item()
+    print(f"  [c{c},h{h},w{w_}] exact={ref[c, h, w_].item():.4g}: full conv on MPS gives {mps[c, h, w_].item()}, a 1-output-channel conv on MPS gives {one:.4g}")
 _, ref2, mps2, _ = run(0.5)
 print(f"x/2: MPS non-finite where exact finite: {int((~torch.isfinite(mps2) & (ref2.abs() < FM)).sum())}")
 hit = int(wrong.sum()) > 0

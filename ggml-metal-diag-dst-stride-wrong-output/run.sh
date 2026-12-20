@@ -3,7 +3,13 @@
 # DIAG of an input whose dim-1 stride differs from the output row stride: wrong output and writes past dst.
 # Builds repro_diag.c (ggml API, same graph on CPU and on Metal) and runs it for a control case and the failing cases.
 set -u
-SRC=$(cd "$1" && pwd); OUT=${2:-$(mktemp -d)}
+if [ "$#" -lt 1 ]; then
+    echo "usage: $0 <llama.cpp checkout> [out dir]" >&2
+    exit 2
+fi
+SRC=$(cd "$1" && pwd) || exit 2
+OUT=${2:-$(mktemp -d)}
+mkdir -p "$OUT" || exit 2
 HERE=$(cd "$(dirname "$0")" && pwd)
 echo "llama.cpp $(git -C "$SRC" describe --tags --always 2>/dev/null) ($(git -C "$SRC" rev-parse --short HEAD))"
 clang -O1 -std=c11 -I "$SRC/ggml/include" -I "$HERE" -o "$OUT/repro_diag" "$HERE/repro_diag.c" \
