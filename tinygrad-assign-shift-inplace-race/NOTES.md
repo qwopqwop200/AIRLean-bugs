@@ -11,7 +11,7 @@ a = Tensor(np.arange(N, dtype=np.int32)).realize()
 a.assign(a.pad(((1, 0),))[:N]).realize()      # expected: [0, 0, 1, 2, ..., N-2]
 ```
 
-tinygrad 0.14.0 schedules this as one in-place kernel on `a`'s buffer. With `NOOPT=1`:
+tinygrad 0.14.0 schedules this as one in-place kernel on `a`'s buffer. For `N = 2^20` with `NOOPT=1`:
 
 ```metal
 kernel void E_1048576(device int* data0_1048576, ...) {
@@ -51,6 +51,6 @@ PAD) is none of these, so the store stays in place.
 `airlean check` over tinygrad 0.14.0's `test/backend/test_arange.py` reported DEFINITE `race` in
 `E_2` (the RNG counter update, under NOOPT=1 in `TestIndexing`). Probing other self-referential
 assigns found the shift, which shows wrong values. `airlean check` on `repro.py`-style programs
-reports DEFINITE races in `E_65536` (NOOPT=1) and `E_512_32_4` (default opts).
+at `N = 2^16` reports DEFINITE races in `E_65536` (NOOPT=1) and `E_512_32_4` (default opts).
 
 Versions: tinygrad 0.14.0 (PyPI wheel), master 840de9f (source checkout); macOS 27.2, Apple M4 Pro.

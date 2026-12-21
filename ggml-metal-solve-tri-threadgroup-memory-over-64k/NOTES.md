@@ -28,8 +28,8 @@ result was the same in three fresh processes.
 
 - `ggml/src/ggml-metal/ggml-metal-device.cpp:805-826` (`ggml_metal_library_get_pipeline_solve_tri`):
   always `nsg = 8` simdgroups and `res.smem = GGML_PAD(GGML_PAD(n, 32)*nsg*sizeof(float), 16)`,
-  that is 32 * n bytes, with `n = src1->ne[1]`. Nothing compares this with the device's
-  `maxThreadgroupMemoryLength` (32 KiB on M4).
+  that is `32 * GGML_PAD(n, 32)` bytes (about `32 * n`), with `n = src1->ne[1]`. Nothing compares
+  this with the device's `maxThreadgroupMemoryLength` (32 KiB on Apple M4 Pro).
 - `ggml/src/ggml-metal/ggml-metal-ops.cpp:2257-2261` (`ggml_metal_op_solve_tri`): sets that length
   and dispatches, with no assert. Other ops that size threadgroup memory from shapes assert
   against `props_dev->max_theadgroup_memory_size` (`:2005` SSM_SCAN, `:3127` MUL_MAT_ID map0,
@@ -37,36 +37,41 @@ result was the same in three fresh processes.
 - `ggml/src/ggml-metal/ggml-metal-device.m:2035-2036`: `supports_op` checks only the type.
 - `kernels/solve_tri.metal`: simdgroup `sgitg` stages its row of `A` at `sh0 + sgitg*NP`
   (`NP = PAD(n, 32)` floats), so the kernel really uses all `8 * NP * 4` bytes.
-- Apple M4 behaviour (docs/apple-gpu.md 3.2 and the `hazards.limits` probe): threadgroup memory up to
-  64 KiB works even though the reported limit is 32 KiB, and threadgroup addresses wrap modulo
+- Apple M4 family behaviour (tested on M4 Pro; see AIRLean
+  [`docs/apple-gpu.md` §6 Limits](https://github.com/qwopqwop200/AIRLean/blob/main/docs/apple-gpu.md#6-limits)
+  and [`§3.2 Threadgroup memory`](https://github.com/qwopqwop200/AIRLean/blob/main/docs/apple-gpu.md#32-threadgroup-memory),
+  and the `hazards.limits` probe): dynamic threadgroup memory up to 64 KiB works even though the
+  reported `maxThreadgroupMemoryLength` limit is 32 KiB, and threadgroup addresses wrap modulo
   64 KiB. With 66560 bytes the region of simdgroup 7 (bytes 58240-66559) wraps onto bytes 0-1023,
   the region of simdgroup 0, so the very first rows are already wrong. Hence n = 1025 ... 2048
-  (32-64 KiB) is a portability violation that happens to work on M4 (the upstream report saw
-  wrong values from n = 2048 on an M2), and n >= 2049 is wrong on M4.
+  (32-64 KiB) is a portability violation that happens to work on M4 Pro (the upstream report saw
+  wrong values from n = 2048 on an M2), and n >= 2049 is wrong on M4 Pro.
 
 ## Versions checked
 
-- llama.cpp b13115 (98c7da3), Metal build (`out/build/llama.cpp-b13115`,
-  see `airlean/targets/ggml.py` for the build commands): reproduced.
+- llama.cpp b13115 (98c7da3), Metal build (default local AIRLean build path
+  `out/build/llama.cpp-b13115`; see
+  [`airlean/targets/ggml.py`](https://github.com/qwopqwop200/AIRLean/blob/main/airlean/targets/ggml.py)
+  for the build commands): reproduced.
 - master b03a763 (source only, via `gh api`): `ggml-metal-device.cpp:826` and the
   `supports_op` case (`ggml-metal-device.m:2035-2036`) are unchanged.
 
 ## Upstream
 
-Already known: `gh search issues --repo ggml-org/llama.cpp "solve_tri"` finds issue #32621
-("Misc. bug: Metal SOLVE_TRI returns inf for large n", open, 2026-11-19; test-backend-ops case
-n = 2080 on M2 and M5 Pro), and `gh search prs ... "solve_tri metal"` finds PR #32622 ("metal : fix
-SOLVE_TRI threadgroup memory overflow for large n", open: halves `nsg` until the buffer fits,
-rejects in `supports_op` when even one row does not fit). PR #32103 (merged) fixed a different
-out-of-bounds read in the same kernel. Nothing was posted upstream from here. The fix was not
-re-validated here, because the shared b13115 build must not be modified.
+Already known upstream:
+- Issue [ggml-org/llama.cpp#32621](https://github.com/ggml-org/llama.cpp/issues/32621) ("Misc. bug: Metal SOLVE_TRI returns inf for large n", open, 2026-11-19; `test-backend-ops` case `n = 2080` on M2 and M5 Pro).
+- Fix [PR #32622](https://github.com/ggml-org/llama.cpp/pull/32622) ("metal : fix SOLVE_TRI threadgroup memory overflow for large n", open: halves `nsg` until the buffer fits, rejects in `supports_op` when even one row does not fit).
+- [PR #32103](https://github.com/ggml-org/llama.cpp/pull/32103) (merged) fixed a different out-of-bounds read in the same kernel.
+
+Nothing was posted upstream from here. The fix was not re-validated here because the b13115 build
+was not modified.
 
 ## How it was found
 
 A source review of every ggml Metal dispatch whose threadgroup size or threadgroup memory is
 computed from tensor shapes. Then AIRLean's inter-dispatch
 checker ran on a recording of the launch: `launch-limit` DEFINITE for n = 2049 (66560 bytes > 64
-KiB) and SUSPECT for n = 2048 (65536 bytes, works on M4). See `output_hazard_check.txt`. The
+KiB) and SUSPECT for n = 2048 (65536 bytes, works on M4 Pro). See `output_hazard_check.txt`. The
 threadgroup-memory tier has no GPU replay confirmation, so the public-API repro above is the
 confirmation (trigger wrong, controls and CPU exact, reference float64).
 
@@ -84,6 +89,7 @@ while the controls and the CPU are exact.
 
 With `MTL_DEBUG_LAYER=1`, n = 2048 aborts in
 `-[MTLDebugComputeCommandEncoder setThreadgroupMemoryLength:atIndex:]`: `length(65536) must be <=
-32768`. n = 1024 (32 KiB) passes. So every n > 1024 violates the documented Metal limit; M4 just
-happens to compute correctly up to 64 KiB. The ggml audit labels that debug-layer crash as the
-same known bug (`SOLVE_TRI`, `debug_layer=True`). Listed in BUGS.md section B.
+32768`. n = 1024 (32 KiB) passes. So every n > 1024 violates the documented Metal limit; M4 Pro
+just happens to compute correctly up to 64 KiB. The ggml audit labels that debug-layer crash as the
+same known bug (`SOLVE_TRI`, `debug_layer=True`). Listed in
+[AIRLean `BUGS.md`](https://github.com/qwopqwop200/AIRLean/blob/main/BUGS.md) section B (`B-ggml32621`).

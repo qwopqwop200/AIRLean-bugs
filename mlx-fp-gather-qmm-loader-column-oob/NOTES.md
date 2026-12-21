@@ -6,14 +6,16 @@
 - Kernels: `fp_gather_qmm_t` (float32 and bfloat16), `fp_gather_qmm_n` (every dtype) and
   `fp_gather_qmm_rhs` (sorted indices; every dtype, both transposes), in
   `mlx/backend/metal/kernels/fp_quantized.h`.
-- Relation to N81: same root cause. `QuantizedBlockLoader::load_safe` bounds the tile's rows
-  only, never its columns, so with nvfp4 (16-wide groups, 32-wide tiles) and K % 32 == 16
-  (transpose=True) or N % 32 == 16 (transpose=False) the last tile loads 16 columns that do not
-  exist. N81 names only `quantized_matmul` (qmm_t float32, qmm_n). The gather kernels add two
-  cases N81 says are unaffected: `fp_gather_qmm_t` declares `threadgroup T Ws[...]`, so
-  bfloat16 does not go through `Fp4HalfLoader` as `fp_qmm_t` does; and `fp_gather_qmm_rhs`
-  uses the column-blind loader for float16/bfloat16 with transpose=True too. A loader fix (such as
-  the closed PR ml-explore/mlx#5107) covers both.
+- Relation to [AIRLean `BUGS.md`](https://github.com/qwopqwop200/AIRLean/blob/main/BUGS.md) N81:
+  same root cause (`BUGS.md` N81 covers both `quantized_matmul` and `gather_qmm`).
+  `QuantizedBlockLoader::load_safe` bounds the tile's rows only, never its columns, so with nvfp4
+  (16-wide groups, 32-wide tiles) and K % 32 == 16 (transpose=True) or N % 32 == 16
+  (transpose=False) the last tile loads 16 columns that do not exist. Relative to the earlier
+  `quantized_matmul`-only note ([`mlx-fp-quantized-loader-column-oob/NOTES.md`](../mlx-fp-quantized-loader-column-oob/NOTES.md)),
+  the gather kernels add two cases where `quantized_matmul` is unaffected: `fp_gather_qmm_t`
+  declares `threadgroup T Ws[...]`, so bfloat16 does not go through `Fp4HalfLoader` as `fp_qmm_t`
+  does; and `fp_gather_qmm_rhs` uses the column-blind loader for float16/bfloat16 with
+  transpose=True too. A loader fix (such as the closed PR ml-explore/mlx#5107) covers both.
 - Expected: finite output equal to the CPU reference (dequantize + matmul) and no shader-validation
   error. Observed:
   - A (user-visible): w and scales are expert views `[:E]` of an (E + 1)-expert quantized weight
@@ -24,8 +26,8 @@
     end of `w`) in each of the four gather kernels; the aligned control (K = N = 64) is clean.
 - How found: `airlean check --quick` on MLX main's own `test_quantized.py -k "global_scale or nvfp4
   or fp_ or qqmm"` (the new upstream test `test_fp_gather_qmm_non_multiple_of_32` runs exactly these
-  shapes and passes because the over-read is silent), then a targeted `airlean check` of the gather
-  kernels: CONFIRMED by GPU validation and DEFINITE by the interpreter ("read of 1 bytes at offset
-  6144 of buffer(0) 'w', size 6144").
+  shapes and passes without shader validation because the over-read is silent), then a targeted
+  `airlean check` of the gather kernels: CONFIRMED by GPU validation and DEFINITE by the interpreter
+  (verbatim message: `"read of 1 bytes at offset 6144 of buffer(0) 'w', size 6144"`).
 - Run: `python mlx-fp-gather-qmm-loader-column-oob/repro.py` (exit 1 reproduced, 0 not,
   2 cannot run).

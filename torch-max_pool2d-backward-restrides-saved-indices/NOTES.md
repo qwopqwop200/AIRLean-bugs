@@ -1,9 +1,9 @@
 # MPS max_pool2d_with_indices backward restrides the caller's `indices` tensor in place
 
-**Classification: NEW BUG** (medium severity, wrong values without an error). Present in 2.9.1
-and in **2.15.0 (latest release)**. Fixed on main, as a side effect, by pytorch/pytorch#206683
-(landed 2026-11-26 as a6de826395). No upstream issue or PR describes the bug, so a backport
-request for 2.15.x would be new information.
+**Classification:** previously unreported bug in PyTorch 2.9.1 and **2.15.0** (latest release as
+of 2026-12-10; medium severity, wrong values without an error). Fixed on main after 2.15.0 as a
+side effect of pytorch/pytorch#206683 (landed 2026-11-26 as `a6de826395`). No upstream issue or PR
+describing it was found, so a 2.15.x backport would need to be requested explicitly if desired.
 
 ## Symptom
 
@@ -19,7 +19,9 @@ returned now has contiguous strides over the same channels-last storage. So its 
 are permuted. The same tensor object is also the one autograd saved for the backward node.
 Observable effects (`repro.py`):
 
-1. The user's `indices` change: in channel 0 the indices `[5, 2, 9, 10]` become `[5, 1, 0, 2]`.
+1. The user's `indices` change: on PyTorch 2.15.0 (`output_torch215.txt`), in channel 0 the
+   indices `[5, 2, 9, 10]` become `[5, 1, 0, 2]` (on 2.9.1, `output_torch291.txt` shows
+   `[4, 2, 13, 15]` -> `[4, 4, 4, 2]`).
 2. `F.max_unpool2d(y, idx)` after the backward scatters to the wrong positions (max abs error
    1.88 against CPU).
 3. Double backward is wrong. `MaxPool2DWithIndicesBackwardBackward0` gathers with the saved
@@ -36,7 +38,8 @@ Conditions: `indices.suggest_memory_format() == ChannelsLast`. In practice this 
 channels-last input to `max_pool2d(..., return_indices=True)` / `MaxPool2d(return_indices=True)`.
 It is also any `max_pool1d` / `max_pool2d` with `requires_grad` whose input strides make the
 forward produce channels-last indices, such as a transposed `(N, L, C)` sequence for `max_pool1d`.
-All float dtypes are affected.
+By inspection of `Pooling.mm` (the restride does not branch on dtype), all float dtypes are
+affected; `repro.py` exercises `float32`.
 
 ## Root cause
 
@@ -56,7 +59,7 @@ All float dtypes are affected.
   `indices.to(MemoryFormat::ChannelsLast)`. So the backward restrides the caller's tensor and
   never restores it. In the backward the graph does not even read the indices
   (`maxPooling2DGradientWithGradientTensor` takes only gradient and source), so the restride
-  has no purpose there.
+  is unused there.
 
 The same code is at line 137 in v2.9.1. On main, pytorch/pytorch#206683 ("[MPS] Share one Metal
 kernel between avg_pool2d and max_pool2d backward") deleted `pool2d_template` and moved
@@ -66,7 +69,8 @@ restride only when `!is_backward_pass`, or pass `std::nullopt` for `indices` fro
 
 ## Evidence
 
-`repro.py` (exit 1 when the bug reproduces):
+`repro.py` (exit 1 when the bug reproduces; outputs in `output_torch215.txt`, `output_torch291.txt`,
+and `output_torchnightly.txt`):
 
 | version | [1] indices unchanged | [2] max_unpool2d err | [3] double-backward err | exit |
 |---|---|---|---|---|
@@ -78,7 +82,7 @@ The CPU reference is computed in the same process with the same inputs. Indices 
 exactly, and the double-backward values are O(1), so the error is not a tolerance effect. Values
 are distinct, so there are no ties.
 
-## Upstream search (read-only, 2026-12-10)
+## Upstream search (2026-12-10)
 
 `gh search issues/prs --repo pytorch/pytorch` for "mps max_pool indices",
 "max_pool2d_with_indices mps", "mps max_unpool2d", "max_pool1d mps gradgradcheck",

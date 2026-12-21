@@ -5,7 +5,7 @@
 
 Standalone reproduction scripts, patches, and triage notes for public upstream Metal GPU kernel bugs and archived investigations from [AIRLean](https://github.com/qwopqwop200/AIRLean).
 
-See [AIRLean `BUGS.md`](https://github.com/qwopqwop200/AIRLean/blob/main/BUGS.md) for the full table of confirmed upstream bugs, status, and upstream issue/PR links.
+See [AIRLean `BUGS.md`](https://github.com/qwopqwop200/AIRLean/blob/main/BUGS.md) for the full table of public upstream bugs (with AIRLean tiers, status, and upstream issue/PR links).
 
 ## Contents
 
@@ -15,7 +15,7 @@ This repository holds only **public upstream bugs** (never unreleased or private
 
 | Folder | Target | Repro | Summary |
 |---|---|---|---|
-| [`ggml-metal-diag-dst-stride-wrong-output/`](ggml-metal-diag-dst-stride-wrong-output/NOTES.md) | llama.cpp / ggml | `run.sh` + `repro_diag.c` (no `repro.py`) | Metal `DIAG` writes rows with source stride `nb01` instead of `nb1`, giving wrong output and OOB writes. |
+| [`ggml-metal-diag-dst-stride-wrong-output/`](ggml-metal-diag-dst-stride-wrong-output/NOTES.md) | llama.cpp / ggml | `run.sh` + `repro_diag.c` + `fix.patch` (no `repro.py`) | Metal `DIAG` writes rows with source stride `nb01` instead of `nb1`, giving wrong output and OOB writes. |
 | [`ggml-metal-solve-tri-threadgroup-memory-over-64k/`](ggml-metal-solve-tri-threadgroup-memory-over-64k/NOTES.md) | llama.cpp / ggml | `run.sh` + `repro_solve_tri.c` (no `repro.py`) | Metal `SOLVE_TRI` with `n > 2048` exceeds 64 KiB threadgroup memory and returns `inf`/`NaN`. |
 | [`mlx-depthwise-conv1d-high-padding/`](mlx-depthwise-conv1d-high-padding/NOTES.md) | MLX | `repro.py` | Depthwise `conv1d` with high-only padding reads past the sequence and input buffer. |
 | [`mlx-fp-gather-qmm-loader-column-oob/`](mlx-fp-gather-qmm-loader-column-oob/NOTES.md) | MLX | `repro.py` | `nvfp4` `gather_qmm` over-reads `w` and `scales` columns in partial 32-wide tiles. |
@@ -80,6 +80,8 @@ The two ggml bug folders provide shell runners against a local `llama.cpp` check
 ggml-metal-diag-dst-stride-wrong-output/run.sh /path/to/llama.cpp
 ggml-metal-solve-tri-threadgroup-memory-over-64k/run.sh /path/to/llama.cpp
 ```
+
+Exit codes differ from `repro_contract.py`: `ggml-metal-diag-dst-stride-wrong-output/run.sh` exits `0` and reports the failure via printed guard-tensor overwrite counts and max abs diff, while `ggml-metal-solve-tri-threadgroup-memory-over-64k/run.sh` prints `BUG REPRODUCED` and exits `1` when a trigger fails while controls and CPU match.
 
 ### Helper scripts requiring an `AIRLean` checkout
 

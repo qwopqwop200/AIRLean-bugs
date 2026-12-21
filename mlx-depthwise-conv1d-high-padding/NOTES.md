@@ -1,8 +1,8 @@
 # MLX depthwise conv1d with high-only padding reads past the sequence (and the buffer)
 
-**Classification: FIXED-ON-MAIN, known upstream.** The bug was reported in ml-explore/mlx PR #4965 (closed). It was fixed by PR #4962, merged 2026-11-27, after v0.32.5 (2026-11-25). It is present in 0.32.4 and in 0.32.5, the latest release. Nothing new to report.
+**Classification: FIXED-ON-MAIN, known upstream.** The bug was reported in ml-explore/mlx PR #4965 (closed). It was fixed by PR #4962, merged 2026-11-27, after v0.32.5 (2026-11-25). It is present in 0.32.4 and 0.32.5 (latest release as of 2026-12-10) and confirmed fixed on main `b38ebf4` (`output_mlxmain_b38ebf4.txt`, 0/64 wrong, `NOT REPRODUCED`). Nothing new to report.
 
-## Findings covered (`out/fuzz/findings_mlx0325b.jsonl`)
+## Findings covered (uncommitted local fuzz log `out/fuzz/findings_mlx0325b.jsonl`)
 
 | Finding | Tier | Case |
 |---|---|---|
@@ -27,14 +27,14 @@ PR #4965 traces the check back to #2567 (v0.29.1). On main (#4962) the kernel re
 
 ## Evidence
 
-**Public API, fresh process** (`repro.py`, `output_mlx0325.txt`, `output_mlx0324.txt`; exit 1 on both versions).
+**Public API, fresh process** (`repro.py`, `output_mlx0325.txt`, `output_mlx0324.txt`; exit 1 on both versions; `output_mlxmain_b38ebf4.txt` on main `b38ebf4` exits 0 with 0/64 wrong).
 - Setup: B=2, L=8, C=4, K=3, padding (0,2), all-ones weights. Batch 0 is all 1, batch 1 is all 100.
 - Batch 0, last two outputs: GPU gives `102, 201`, expected `2, 1`. The extra 100s are batch 1's rows.
 - Batch 1, last two outputs: GPU gives `203, 103`, expected `200, 100`. Those reads come from past the buffer.
 - GPU: 16/64 elements wrong. CPU backend: 0/64.
 - Control: symmetric padding (2,2) takes the generic path, and the GPU gets 0/80 wrong.
 
-**Metal shader validation** (`output_mlx0325_shader_validation.txt`). It reports `Invalid load in 'device' ... at offset 256` in `depthwise_conv_1d_float32`; 256 bytes is exactly the input buffer size. So this is an out-of-bounds read, not just wrong values.
+**Metal shader validation** (`output_mlx0325_shader_validation.txt`). It reports `Invalid load in 'device' or 'constant' address space at offset 256` in `depthwise_conv_1d_float32`; 256 bytes is exactly the input buffer size. So this is an out-of-bounds read, not just wrong values.
 
 **Sweep** (`sweep.py`, `sweep_mlx0325.txt`). Errors appear only for `groups == C` with padding (0,3):
 - f16 and f32;

@@ -14,10 +14,11 @@ are in `inputs.npz`.
   exact outputs exceed FLT_MAX.
 - MPS returns ±inf/NaN at 20/1344 elements whose exact value is finite. CPU does so at 1. Some
   of these elements cannot overflow in any direct summation order: min sum|x*w| over them is
-  5.3e-4 * FLT_MAX (e.g. exact -4.46e35). So the overflow happens in an internal intermediate
-  of MPS's convolution algorithm that combines several inputs and taps before multiplying (for
-  example Winograd-style transforms; MPSGraph internals are not visible). That intermediate is
-  then spread to neighbouring outputs.
+  5.3e-4 * FLT_MAX (an unprinted element has exact -4.46e35; among printed elements in
+  `output_torch215.txt`, `[c62,h0,w1]` has exact `-3.461e+37`). So the overflow happens in an
+  internal intermediate of MPS's convolution algorithm that combines several inputs and taps before
+  multiplying (for example Winograd-style transforms; MPSGraph internals are not visible). That
+  intermediate can then spread to neighbouring outputs.
 - The same element through a 1-output-channel conv on MPS (a different internal algorithm) is
   correct, e.g. [c62,h0,w1] gives -3.461e37 instead of -inf.
 - Halving x, which simply halves the exact result, removes every wrong element.
@@ -31,13 +32,12 @@ original datatype." These inputs already contain products beyond FLT_MAX. The um
 pytorch/pytorch#203520 (open) collects such cases and asks for comments there instead of new
 issues. A comment there is the most this could become; it is not a standalone bug.
 
-## Fuzzer fix
+## Fuzzer fix (implemented)
 
-`airlean/fuzz/ops_linalg.py`:
-1. `conv_loose`: make the loose mask **tensor-wide** (at least per output channel). Transform
-   algorithms move an intermediate overflow to tile-mates whose own `sum|terms|` is small:
-   `A = _conv_cl(x, c.params, c, absval=True); return np.broadcast_to(A.max() >= D.max_finite(c.dtype) * 2.0**-10, A.shape)`.
-2. `conv_gen`: the comment says "magnitudes well below overflow", but clipping each factor to
-   `max_finite * 2^-20` does not bound the *products*. Bound the product instead, e.g. clip w to
-   `max_finite * 2^-20 / (lim_x * K)` with K = Cin/groups * prod(kernel), so inputs only reach the
-   extremal regime on purpose.
+Implemented in `airlean/fuzz/ops_linalg.py`:
+1. `conv_loose` (lines 329-338): uses a **tensor-wide** loose mask (`np.ones(A.shape, bool)`) once
+   `np.max(A) >= D.max_finite(c.dtype) * 2.0**-10`, because transform-based algorithms can spread
+   an intermediate overflow to tile-mates whose own `sum|x*w|` is small.
+2. `conv_gen` (lines 251-257): bounds the *products* `x*w` and their sums over the `K` taps by
+   clipping `w` to `min(lim, lim / (mx_x * K))` (where `K = (Cin // groups) * math.prod(k)`),
+   rather than clipping each factor independently to `max_finite * 2^-20`.

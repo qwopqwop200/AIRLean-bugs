@@ -7,10 +7,11 @@ raised), CPU stream correct. Medium severity: silently wrong gradients of any re
 forward `irfft` of a spectrum whose DC bin is complex (the usual case after multiplying by a
 complex filter, e.g. a Fourier-neural-operator layer).
 
-Versions: MLX 0.32.5 (latest release, PyPI wheel) and main at 14e9a56 (2026-12-09, built from
-source). Apple M4 Pro, macOS 27.2.
+Versions: MLX 0.32.5 (latest release, PyPI wheel), main at `14e9a56` (commit date 2026-12-09; dev
+build `0.33.0.dev20261210+14e9a56`), and main at `b38ebf4` (`0.33.0.dev20261210+b38ebf4`, built
+from source). Apple M4 Pro, macOS 27.2.
 
-## Symptom (`repro.py`, `output_mlx0325.txt`; main identical: `output_mlx_main_14e9a56.txt`)
+## Symptom (`repro.py`, `output_mlx0325.txt`; main identical: `output_mlx_main_14e9a56.txt`, `output_mlxmain_b38ebf4.txt`)
 
 `irfft(X, n)` must ignore `Im(X[0])` (and `Im(X[n/2])` for even n): NumPy, PyTorch, the MLX CPU
 stream and the MLX GPU for most lengths do. For lengths that the Metal FFT runs with the
@@ -33,11 +34,12 @@ the spectrum with complex coefficients, so gradients are wrong too:
 
 Affected lengths: exactly the n <= 2048 for which `plan_fft` (`mlx/backend/metal/fft.cpp`,
 0.32.5 / main lines 117-190) chooses Bluestein inside one kernel: n has a prime factor
-p > 13 with p - 1 not {2,3,5,7,11,13}-smooth, or two such factors (e.g. 289 = 17^2). A sweep of
-every n in 2..599 plus 600..9000 step 37 (batch 1 and 2) found 142 failing lengths and the predicate `mlx_fft_inkernel_bluestein` in
-`airlean/fuzz/known_bugs.py` reproduces that set exactly. Larger lengths (four-step / multi-upload
-Bluestein, n > 2048) and Stockham / Rader lengths are correct. `irfft2` / `irfftn` are affected
-when the last axis has such a length.
+p > 13 with p - 1 not {2,3,5,7,11,13}-smooth, or at least two prime factors > 13 counted with
+multiplicity (e.g. 289 = 17^2). A sweep of every n in 2..599 plus 600..9000 step 37 (826 lengths,
+batch 1 and 2 = 1652 cases) found 141 failing lengths (282 cases), and the predicate
+`mlx_fft_inkernel_bluestein` in `airlean/fuzz/known_bugs.py` reproduces that set exactly. Larger
+lengths (four-step / multi-upload Bluestein, n > 2048) and Stockham / Rader lengths are correct.
+`irfft2` / `irfftn` are affected when the last axis has such a length.
 
 ## Root cause
 
@@ -65,12 +67,12 @@ masked cotangent.
 
 `patch_main.diff` (against main 14e9a56) adds the missing `first_val` test to `load_padded`.
 main + patch (`output_mlx_main_patched.txt`): every check of `repro.py` agrees with NumPy /
-float64 within 6e-6; the 1664-case length sweep has 0 failures (unpatched: 282); 2-D `irfft2`
+float64 within 6e-6; the 1652-case length sweep has 0 failures (unpatched: 282); 2-D `irfft2`
 on (5, 47) and (3, 103) is fixed; MLX's own `python/tests/test_fft.py` passes (28 tests, 4
 skipped). The new fuzz families (below) give no candidate in 1200 GPU + CPU evaluations on the
 patched build.
 
-## Upstream search (read-only, 2026-12-10)
+## Upstream search (2026-12-10)
 
 `gh search issues/prs --repo ml-explore/mlx` for "irfft", "irfft imaginary", "irfft DC",
 "irfft non-hermitian", "bluestein", "rfft grad", "fft vjp", "fft gradient wrong", "FFT prime
@@ -90,5 +92,7 @@ signature: `mlx-irfft-bluestein-dc-imag` (ops `irfft_cdc`, `rfft_vjp`).
 
 - `repro.py`: forward irfft with a complex DC bin, a Fourier-layer gradient, and the exact
   `d/dx sum(Im(rfft(x)))` example; GPU and CPU vs NumPy / float64.
-- `output_mlx0325.txt`, `output_mlx_main_14e9a56.txt`, `output_mlx_main_patched.txt`.
+- `output_mlx0325.txt`, `output_mlx_main_14e9a56.txt`, `output_mlxmain_b38ebf4.txt` (captured before
+  `repro.py` adopted `repro_contract.py`'s exit-1 convention, so its footer shows `# exit status: 0`
+  even though the printed errors reproduce the bug), `output_mlx_main_patched.txt`.
 - `patch_main.diff` (against main 14e9a56).

@@ -32,11 +32,12 @@ takes the expected *index* from the unflushed reference, `variants[0][1][0]`: th
 occurrence of the true extremum (6), not of the flushed extremum (2). So a flushed-equal value
 at an earlier index is reported as "returned index is not the first occurrence".
 
-**Fix:** when `case.dtype in ("float32", "bfloat16")` and a flushed variant exists
-(`len(variants) > 1`, built by `core.compute_refs` via `has_subnormals`), accept the flushed
-reference index as well: `ref_f = variants[1][1][0]`, `exact = (g == ref) | (g == ref_f)` (with
-the same keepdims handling). Equivalently, compute the tie reference as the first occurrence in
-`ftz(x)`. Add a regression test that uses the two columns above.
+**Fix (implemented):** in `airlean/fuzz/ops_reduce.py:228-233`, when a flushed variant exists
+(`len(variants) > 1`, built by `core.compute_refs` with the `float32`/`bfloat16` restriction
+enforced in `airlean/fuzz/core.py:107-115` `has_subnormals`), `arg_check` accepts the flushed
+reference index as well (`exact = g.reshape(-1) == ref.reshape(-1)`, followed by
+`exact |= g.reshape(-1) == np.asarray(variants[1][1][0]).reshape(-1)`). A regression test using
+both columns above is in `tests/fuzz/test_fuzz_fp.py:34,47`.
 
 ## Evidence
 

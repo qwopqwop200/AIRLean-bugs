@@ -2,8 +2,11 @@
 
 Classification: found by AIRLean; public upstream through ml-explore/mlx#5107 (BUGS.md N81). An out-of-bounds device read (Metal shader validation) that is
 usually silent, and **wrong output (NaN)** when the bytes after a row hold an E4M3 NaN scale (shown
-with row views of a larger weight). Low-medium severity: nvfp4 with K % 32 == 16 (transpose=True,
-float32 only) or N % 32 == 16 (transpose=False, every dtype) and enough rows M for the qmm path.
+with row views of a larger weight). Low-medium severity: for `quantized_matmul`, nvfp4 with
+K % 32 == 16 (transpose=True, float32 only) or N % 32 == 16 (transpose=False, every dtype) and
+enough rows M for the qmm path. (The companion `gather_qmm` kernels share the same loader and also
+hit bfloat16/float16 transpose=True; see
+[`mlx-fp-gather-qmm-loader-column-oob/NOTES.md`](../mlx-fp-gather-qmm-loader-column-oob/NOTES.md).)
 
 Versions: MLX 0.32.5 (latest release, PyPI wheel) and main b38ebf4 (built from source); the
 loader is unchanged on upstream main afac18f (2026-12-12). Apple M4 Pro, macOS 27.2.
@@ -52,18 +55,19 @@ qmm_t (which use it) are clean. Fix: zero the columns at or past `src_tile_dim.x
 
 Lead from an earlier run ("nvfp4_qmm_t reads past w and scales when K % 32 == 16"), not
 reproduced at first with float16 (Fp4HalfLoader); a shader-validation sweep of quantized_matmul
-over modes, dtypes, K, N and transpose found the qmm_n case and, with float32, the qmm_t case. The
-fuzz run of this pass (generator extended to K and N odd multiples of 16 for nvfp4) produced the
-NaN case as a SUSPECT (`fp_quantized_matmul` float32, K = 80, N = 96: NaN in column 95, 3/3 in
-process, not in a fresh process).
+over modes, dtypes, K, N and transpose found the qmm_n case and, with float32, the qmm_t case. A
+subsequent fuzz run (after extending the generator to K and N odd multiples of 16 for nvfp4)
+produced the NaN case as a SUSPECT (`fp_quantized_matmul` float32, K = 80, N = 96: NaN in column
+95, 3/3 in process, not in a fresh process).
 
 ## Repro
 
-`python repro.py`: exit 1 = reproduced (check A, NaN, and check B, shader validation, both
-reproduce). 0.32.5: two runs, exit 1 both; main b38ebf4: exit 1.
+`python mlx-fp-quantized-loader-column-oob/repro.py`: exit 1 = reproduced (check A, NaN, and check
+B, shader validation, both reproduce). 0.32.5: two runs, exit 1 both; main b38ebf4: exit 1
+(`output_mlxmain_b38ebf4.txt`).
 
 ## Upstream status
 
 No issue. PR ml-explore/mlx#5107 (outside contributor) proposed a column check in this
-`load_safe`; it was closed by a maintainer on 2026-12-10 without comment and without merging.
+`load_safe`; it was closed unmerged on 2026-12-10 (no review comment).
 PR #4203 (closed) was about the affine loader in quantized.h.

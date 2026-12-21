@@ -1,14 +1,17 @@
 # MLX exclusive scans on non-contiguous inputs (in-place scan overwrites the next block)
 
 **Classification: FIXED-ON-MAIN (known upstream, ml-explore/mlx#4966).** The fix is not in any
-release: it was merged 2026-11-27, and v0.32.5 came out 2026-11-25. Already listed in
-BUGS.md section B. Nothing new to report.
+release (as of 2026-12-10): it was merged 2026-11-27, and v0.32.5 came out 2026-11-25. Confirmed
+fixed on main `b38ebf4` (`output_mlxmain_b38ebf4.txt`, 0 wrong, `NOT REPRODUCED`). Already listed
+in [AIRLean `BUGS.md`](https://github.com/qwopqwop200/AIRLean/blob/main/BUGS.md) section B.
+Nothing new to report.
 
 ## Findings covered
 
-This one root cause explains every MLX scan finding of both 0.32.5 fuzz runs:
+This one root cause explains every MLX scan finding of both 0.32.5 local fuzz runs (uncommitted
+local logs):
 
-| Run | Findings | Ops and dtypes |
+| Local fuzz log | Findings | Ops and dtypes |
 |---|---|---|
 | `out/fuzz/findings_mlx0325b.jsonl` | 39 | cumsum, cumprod, cummax, cummin, logcumsumexp; all integer dtypes, float32, float16 and bfloat16; forward and reverse |
 | `out/fuzz/findings_mlx0325.jsonl` | 30 | same |
@@ -32,7 +35,7 @@ So the last value of block *r* lands on the first input element of block *r+1* b
 
 ## Evidence
 
-**1. Public-API repro, fresh process** (`repro.py`; `output_mlx0325.txt`, `output_mlx0324.txt`). Exit 1 on MLX 0.32.5 and on 0.32.4.
+**1. Public-API repro, fresh process** (`repro.py`; `output_mlx0325.txt`, `output_mlx0324.txt`; `output_mlxmain_b38ebf4.txt` on main `b38ebf4` exits 0 with 0 wrong). Exit 1 on MLX 0.32.5 and on 0.32.4.
 
 | Kernel | Wrong elements (forward / reverse) |
 |---|---|
@@ -53,7 +56,7 @@ The CPU backend gives 0 wrong in all cases. Controls are also 0 wrong: inclusive
   - **0.32.4 only.** The CPU cummin dropped NaN (GPU NaN, CPU 0.0). 0.32.5's CPU propagates NaN.
 
 **3. Kernel comparison with main** (`head_replay.py`, `head_replay_snippet.py`, `output_head_replay.txt`).
-- Setup: recorded with 0.32.5 and replayed on the GPU with exact inputs, with the shipped metallib and with main's AIR (`out/air/mlx-head`, commit 14e9a565, which contains #4966).
+- Setup: recorded with 0.32.5 and replayed on the GPU with exact inputs, with the shipped metallib and with main's AIR (uncommitted local build `out/air/mlx-head`, commit 14e9a565, which contains #4966).
 - The `contig_scan` / `strided_scan` signatures are the same in 0.32.5 and main, and `scan.cpp` is byte-identical, so the recorded launches are valid for both. The `data_size` argument already exists in 0.32.5; the signature change is relative to 0.32.4.
 - Results (6 dispatches):
 
@@ -71,6 +74,8 @@ ml-explore/mlx#4966 ("Fix exclusive scan in place", merged 2026-11-27, Metal and
 
 ## Fuzzer note (no false positive)
 
-The findings are correct; they are 69 duplicates of one known bug. Proposed:
-- Add a known-bug signature (a new table consulted in `airlean/fuzz/triage.py`) for MLX ≤ 0.32.5: scan op, `inclusive=False`, input not row-contiguous or with stride 0 along the axis, axis longer than one block (threadgroup size × N_READS elements for the contig kernel, 32 rows for the strided kernel).
-- Then later runs can deduplicate these findings and report them as known.
+The findings are correct; they are 69 duplicates of one known bug. Implemented in
+`airlean/fuzz/triage.py` (`KnownBug("mlx#4966", ...)`, `_mlx_scan_exclusive_copy`) for MLX ≤ 0.32.5:
+scan op, `inclusive=False`, input not row-contiguous or with stride 0 along the axis, axis longer
+than one block (threadgroup size × N_READS elements for the contig kernel, 32 rows for the strided
+kernel), so later runs deduplicate these findings and label them as known.

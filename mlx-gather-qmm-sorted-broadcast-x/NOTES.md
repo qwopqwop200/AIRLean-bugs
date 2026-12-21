@@ -15,8 +15,9 @@ sites: GatherQMM and the bfloat16 GatherQQMM path). Apple M4 Pro, macOS 27.2.
 sorted_indices=True)` with x of shape (8, 1, K) and sorted `ri` of shape (8, 1): the output has
 shape (8, 8, 1, N) (out[i, j] = x[j] @ w[ri[i]].T), but on the GPU only out[0] is computed; out[1:]
 holds the previous contents of the allocated buffer (zeros in a fresh process; stale values or NaN
-otherwise). Every mode (affine, mxfp4, nvfp4) and dtype. `sorted_indices=False` and the CPU stream
-are right (`output_mlx0325.txt`: max error 43-62 vs 0.017 for the control).
+otherwise). Every mode (affine, mxfp4, nvfp4) and dtype. `sorted_indices=False` and the NumPy
+`einsum` reference over `mx.dequantize` agree (`output_mlx0325.txt`: max error 43-62 for sorted vs
+0.017 for the `sorted_indices=False` control).
 
 The garbage depends on the allocator: running the `sorted_indices=False` call first on the same
 inputs leaves a freed buffer with the right values, which the sorted call then reuses, and the
@@ -40,19 +41,19 @@ the sorted path when x's batch is broadcast).
 
 ## How it was found
 
-`airlean dev fuzz --lib mlx --ops fp_gather_qmm` after this pass extended the generator with a
-"bcast" kind (lhs_indices omitted, x broadcast against sorted (T, 1) rhs_indices): CONFIRMED
-in the first 3-minute run (205 + 569 hits; NaN and 3.4e38 garbage rows). The affine `gather_qmm` fuzz op added
-in the same pass found it too (4 CONFIRMED in 4 minutes, every one a broadcast-x case, also
-with transpose=False). An earlier hand sweep
-found the same shape while testing the nvfp4 qmm_t lead.
+`airlean dev fuzz --lib mlx --ops fp_gather_qmm` after extending the generator with a "bcast" kind
+(lhs_indices omitted, x broadcast against sorted (T, 1) rhs_indices) reported CONFIRMED cases (NaN
+and 3.4e38 stale rows). The affine `gather_qmm` fuzz op reproduced it as well (broadcast-x cases,
+including `transpose=False`). An earlier hand sweep found the same shape while testing the nvfp4
+`qmm_t` lead.
 
 ## Repro
 
-`python repro.py`: exit 1 = reproduced. 0.32.5: two runs, exit 1 both; main b38ebf4: exit 1.
+`python mlx-gather-qmm-sorted-broadcast-x/repro.py`: exit 1 = reproduced. 0.32.5: two runs, exit 1
+both; main b38ebf4: exit 1 (`output_mlxmain_b38ebf4.txt`).
 
 ## Upstream status
 
 No issue. PR ml-explore/mlx#5107 ("Fix Metal gather_qmm_rhs broadcasted M and fp_quantized
-load_safe column bounds", opened by an outside contributor) proposed passing B; it was closed by a
-maintainer on 2026-12-10 without a comment and without merging.
+load_safe column bounds", opened by an outside contributor) proposed passing B; it was closed
+unmerged on 2026-12-10 (no review comment).

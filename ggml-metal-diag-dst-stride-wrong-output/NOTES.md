@@ -2,10 +2,10 @@
 
 **Classification: confirmed bug (silent wrong output and an out-of-bounds write on the GPU),
 medium severity for direct ggml users. Present in llama.cpp b13115 (98c7da3) and on master
-3a4d304; the Metal sources are identical. Already reported upstream by the open PR #34211
-(opened 2026-12-09, fixes the same line); this directory documents an independent
-reproduction. The one in-tree user (`src/models/raon1-mini.cpp:414`) passes a contiguous
-input and is not affected.**
+3a4d304 (2026-12-10); the Metal sources are identical. Already reported upstream by open
+[PR #34211](https://github.com/ggml-org/llama.cpp/pull/34211) (opened 2026-12-09, fixes the same
+line); this directory documents an independent reproduction. The one in-tree user
+(`src/models/raon1-mini.cpp:414`) passes a contiguous input and is not affected.**
 
 ## Symptom
 
@@ -21,7 +21,7 @@ on a `ggml_cont` copy (difference 0); Metal's `supports_op` returns 1 and:
 | contiguous (control) | 0 | 0 |
 | row-padded view | 0.761 | 35 of 972 |
 | permuted 9 x 3 | 0.487 (= max abs output) | 194 of 972 |
-| permuted 64 x 8 | 0.5 (= max abs output) | ~14180 of 131072 |
+| permuted 64 x 8 | 0.5 (= max abs output) | 14182 (b13115) / 14180 (master) of 131072 |
 
 The "next tensor" is a guard tensor allocated right after the output in the same backend buffer;
 the CPU never changes it. Metal shader validation (`MTL_SHADER_VALIDATION=1`) does not flag the
@@ -49,8 +49,10 @@ with and without the patch.
 
 ## Upstream
 
-Open PR #34211 "metal : fix dst stride in kernel_diag_f32 and short loop counter overflow in
-gated_delta_net" (not merged when checked on 2026-12-10). No issue.
+Open [PR #34211](https://github.com/ggml-org/llama.cpp/pull/34211) "metal : fix dst stride in
+kernel_diag_f32 and short loop counter overflow in gated_delta_net" (not merged when checked on
+2026-12-10). No issue. Listed in [AIRLean `BUGS.md`](https://github.com/qwopqwop200/AIRLean/blob/main/BUGS.md)
+as `B-ggml34211`.
 
 ## How it was found
 
@@ -64,4 +66,6 @@ ggml-metal-diag-dst-stride-wrong-output/run.sh <llama.cpp checkout with build/bi
 ```
 
 Builds `repro_diag.c` (with `common.h`) and runs the contiguous control, the row-padded view and
-two permuted inputs, printing the guard-tensor check for each backend.
+two permuted inputs, printing the guard-tensor check for each backend. Note that `run.sh` exits `0`
+and reports the failure through the printed overwrite counts and max abs diff (rather than exiting
+`1` like `repro_contract.py`).

@@ -1,16 +1,16 @@
-# MLX: rms_norm / layer_norm with a reversed (negative-stride) weight or bias read ~16 GB past the buffer
+# MLX: rms_norm / layer_norm with a reversed (negative-stride) weight or bias read ~16 GiB past the buffer
 
 Classification: KNOWN upstream, still unfixed. Reported as ml-explore/mlx#4605 ("Metal
-RMSNorm::eval_gpu narrows stride to uint32_t", closed 2026-10-02 as not worth tracking, "proper
+RMSNorm::eval_gpu narrows stride to uint32_t", closed on 2026-10-02, with a note that "proper
 fixes would still be welcomed"); fix PR #4610 ("Fix Metal RMSNorm/LayerNorm with negative-stride
 weights") closed unmerged the same day. The issue only describes the narrowing; this folder adds
 the user-visible symptom (wrong outputs and gradients) and the shader-validation evidence of the
-out-of-bounds load. Rediscovered unaided by the new `norm_w` probe (weight/bias views).
+out-of-bounds load. Rediscovered unaided by the `norm_w` probe (weight/bias views).
 
-Versions: MLX 0.32.5 (latest release) and main at 14e9a56 (2026-12-09); identical outputs.
-Apple M4 Pro, macOS 27.2.
+Versions: MLX 0.32.5 (latest release as of 2026-12-10), main at 14e9a56 (2026-12-09), and main at
+b38ebf4 (2026-12-10); identical outputs. Apple M4 Pro, macOS 27.2.
 
-## Symptom (`repro.py`, `output_mlx0325.txt`, `output_mlx_main_14e9a56.txt`)
+## Symptom (`repro.py`, `output_mlx0325.txt`, `output_mlx_main_14e9a56.txt`, `output_mlxmain_b38ebf4.txt`)
 
 `w = mx.array([1., 2., 3., 4.])[::-1]` (a view with stride -1):
 `mx.fast.rms_norm(x, w, 1e-5)` on the GPU gives `[1.4606, 0, 0, 0]` per row instead of
@@ -26,12 +26,14 @@ they could return other memory.
 `mlx/backend/metal/normalization.cpp` lines 82, 186, 308-309, 441 (identical in 0.32.5 and main)
 pass `uint32_t w_stride = w.strides()[0]` (and `b_stride`); -1 becomes 4294967295 and the kernels
 index `w[w_stride * i]` (`rms_norm.metal` lines 32, 71, 77, 102; `layer_norm.metal` lines 70-71,
-115, 120), i.e. 16 GB past the bound element for i = 1. Positive strides (e.g. `w[::2]`) and
+115, 120), i.e. 16 GiB past the bound element for i = 1. Positive strides (e.g. `w[::2]`) and
 broadcast weights (stride 0) are handled correctly. Fix: copy a weight/bias with a negative stride
 (or pass a signed 64-bit stride), as PR #4610 did.
 
 ## Files
 
-- `repro.py`; `output_mlx0325.txt`; `output_mlx_main_14e9a56.txt`;
+- `repro.py`; `output_mlx0325.txt`; `output_mlx_main_14e9a56.txt`; `output_mlxmain_b38ebf4.txt`
+  (captured before `repro.py` adopted `repro_contract.py`'s exit-1 convention, so its footer shows
+  `# exit status: 0` even though the printed values reproduce the bug);
   `output_validation_mlx0325.txt` (validation-layer lines, counted).
 - Fuzzer: family `norm_w`, known-bug signature `mlx#4605`.
