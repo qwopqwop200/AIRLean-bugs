@@ -1,9 +1,12 @@
 # torch.compile on MPS with dynamic shapes: argmax/argmin return a later index among tied values
 
-**Classification: bug in the latest release (2.15.0) and on main (nightly 2.17.0.dev20261209).
-The generated kernel is identical on both. Low to medium severity: silent wrong indices, but only
-for reductions over more than 1024 elements, compiled with a dynamic reduction size, when the
-extreme value occurs more than once (or for NaN). No upstream issue or PR found.**
+**Classification: bug in PyTorch 2.15.0 (latest release as of 2026-12) and on main (nightly
+2.17.0.dev20261209). The generated kernel is identical on both. Low to medium severity: silent
+wrong indices, only for reductions over more than 1024 elements compiled with a dynamic reduction
+size when the extreme value occurs more than once (or for NaN). No upstream issue or PR describing
+this bug was found (checked 2026-12-10), though PyTorch's test suite already marks
+`test_argmax_argmin_with_duplicates_dynamic_shapes` as `TestFailure(("mps",))` (see
+[AIRLean `BUGS.md`](https://github.com/qwopqwop200/AIRLean/blob/main/BUGS.md) `B-inductor-argtie`).**
 
 ## Symptom
 
@@ -17,13 +20,14 @@ extreme value occurs more than once (or for NaN). No upstream issue or PR found.
 | first EOS position `(ids == eos).int().argmax(-1)`, row with EOS at 7 and 1030, `dynamic=True` | **1030** | 7 | 7 |
 | same function under plain `torch.compile`, second call with a new length (3100) | **1030** | 7 | 7 |
 | `x.argmax(-1)`, row of zeros with ones at 5 and 1024, `dynamic=True` | **1024** | 5 | 5 |
-| `argmin`, `max(dim).indices`: same | **1024** | 5 | 5 |
+| `(-x).argmin(-1)`, `max(dim).indices`: same | **1024** | 5 | 5 |
 | `argmax` of a row with NaN at 9 and 1030 (`fix_check.py`) | **1030** | 9 | 9 |
 
 `dynamic=True` is not needed: with plain `torch.compile` the second call with another sequence
 length recompiles with a symbolic length (automatic dynamic shapes), and from then on the result
 is wrong. Finding the first occurrence of a token or the first `True` with `argmax` over a mask
-is a common idiom, so this gives wrong positions in ordinary code. Static shapes are correct.
+is a common idiom, so this can return wrong positions whenever `torch.compile` compiles such a
+reduction dynamically for lengths > 1024 and the extreme value repeats. Static shapes are correct.
 
 ## Root cause
 
@@ -67,23 +71,23 @@ return {rc.first, simd_min(cand)};
 `fix_check.py` inlines a header patched this way into every Metal library Inductor compiles in
 the process and reruns the cases: argmax, argmin and `max(dim).indices` with ties, NaN and many
 random ties, static and dynamic, all match the CPU on 2.15.0 and on the nightly
-(`output_fix_check_*.txt`). `NO_PATCH=1 python fix_check.py` runs the same cases unpatched: every
-dynamic case is wrong (`output_fix_check_unpatched_torch215.txt`). Using contiguous chunks for
-symbolic lengths too would also fix it, but changes the memory access pattern of every dynamic
-reduction.
+(`output_fix_check_*.txt`). `NO_PATCH=1 python torch-inductor-mps-argmax-ties-dynamic/fix_check.py`
+runs the same cases unpatched: every dynamic case is wrong
+(`output_fix_check_unpatched_torch215.txt`). Using contiguous chunks for symbolic lengths too would
+also fix it, but changes the memory access pattern of every dynamic reduction.
 
 ## AIRLean
 
-The `inductor` target's `kind=edge/op=argmax_ties_dyn` case (added in round 1) reports this
-functionally ("got 1024 ref 5").
+The `inductor` target's `kind=edge/op=argmax_ties_dyn` case reports this functionally
+("got 1024 ref 5").
 
-Round 2 adds `kind=argtie` (`run_argtie`), 44 cases. It covers argmax, argmin, max(dim),
-min(dim), first-`True`, NaN and random ties, on float32, float16 and int8, static and dynamic.
+The `kind=argtie` suite (`run_argtie`, 44 cases) covers argmax, argmin, max(dim), min(dim),
+first-`True`, NaN and random ties, on float32, float16 and int8, static and dynamic.
 On 2.15.0 and on the nightly, the 22 dynamic cases are all mismatches and the 22 static cases
 all pass. Eager MPS is correct in every case.
 
-This is a value-semantics bug, so the sanitizers cannot flag it: there is no memory error, race
-or undefined behaviour.
+This is a value-semantics bug, so memory/race sanitizers do not flag it: there is no memory error,
+race, or undefined behaviour.
 
 ## Files
 

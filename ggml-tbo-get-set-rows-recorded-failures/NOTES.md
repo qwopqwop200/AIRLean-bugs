@@ -6,7 +6,7 @@ not kept).
 
 ## The original run
 
-`out/targets/llamacpp/b13115/driver.log` (2026-12-10, before 07:14): `test-backend-ops test -b
+Local AIRLean run log `out/targets/llamacpp/b13115/driver.log` (uncommitted local artifact; 2026-12-10, before 07:14): `test-backend-ops test -b
 MTL0 -o GET_ROWS,GET_ROWS_BACK,SET_ROWS` under the recorder (`snapshot_max` 8 MiB,
 `dedupe_n` 2) recorded 8 dispatches of 2 kernels (`kernel_get_rows_f32`, `_q4_0`) and reported
 448 failures. The first failure is the 8th test in the run order,
@@ -32,7 +32,7 @@ after it is dispatched (7 + 1 recorded launches, deduplicated to 8).
 | Mode | Tests | Failures | Recorded dispatches |
 |---|---|---|---|
 | no recorder | 491/491 passed | 0 | - |
-| current recorder (`airlean.record.recorder.record`, the driver's settings) | 491/491 passed | 0 | 491 |
+| current recorder ([`airlean/record/recorder.py`](https://github.com/qwopqwop200/AIRLean/blob/main/airlean/record/recorder.py) `record`, the driver's settings) | 491/491 passed | 0 | 491 |
 | recorder as of the original run | 491/491 passed | 0 | 491 |
 
 GET_ROWS alone also passes without the recorder (258/258) and with the current one (258/258,
@@ -43,9 +43,9 @@ average 30-60).
 
 The recorder does not break these tests, today's or that day's, and ggml passes them; the
 original failure was a single failed command buffer whose cause was not logged. The system log
-of that morning shows dozens of concurrent `test-backend-ops` processes (other audits ran in
-parallel) and no kernel GPU or jetsam messages. Nothing to fix in the recorder. If it recurs, the driver's `command_buffer_failures` field now carries the Metal
+of that morning shows dozens of concurrent `test-backend-ops` processes (other test runs were
+executing in parallel) and no kernel GPU or jetsam messages. Nothing to fix in the recorder. If it recurs, the driver's `command_buffer_failures` field now carries the Metal
 error.
 
-Not checked: the exact binary of 2026-12-10 (`out/targets/llamacpp/b13115/build`, since
-deleted) and possible uncommitted recorder changes in the main checkout at that hour.
+Not checked: the exact binary of 2026-12-10 (local AIRLean build `out/targets/llamacpp/b13115/build`,
+since deleted) and possible uncommitted recorder changes in the main checkout at that hour.

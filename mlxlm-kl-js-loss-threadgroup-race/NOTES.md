@@ -1,7 +1,7 @@
 # mlx-lm fused KL / JS divergence kernels: threadgroup-memory race gives wrong losses
 
 - Library: mlx-lm 0.32.2 (latest release, 2026-10-16) with MLX 0.32.5.
-- Machine: Apple Silicon Mac (M-series), macOS 27.2.
+- Machine: Apple M4 Pro, macOS 27.2.
 - Kernels: `kl_forward`, `kl_backward`, `js_forward`, `js_backward` (`mx.fast.metal_kernel`,
   `mlx_lm/tuner/losses.py`), behind `kl_div_loss` / `js_div_loss`; `kl_div_loss` is the
   distillation loss of DWQ (`mlx_lm/quant/dwq.py`) and dynamic quantization.
@@ -17,10 +17,10 @@ maximum and the row's loss is wrong. Nondeterministic.
 
 V = 4096, 4096 rows, logits N(0, 9), 10 runs; reference: the same KL with mlx ops on the CPU.
 - `kl_div_loss` on the GPU: 7,018 and 10,141 wrong rows of 40,960 (relative error up to 0.43) in
-  the two repro runs; consecutive runs differ from each other.
+  two local repro runs (no captured `output_*.txt` archived); consecutive runs differ from each other.
 - Same kernel source with one `threadgroup_barrier(mem_threadgroup)` after the maxima are read: 0.
 
-`python repro.py` exits 1 on both runs (2026-12-14).
+`python mlxlm-kl-js-loss-threadgroup-race/repro.py` exits 1 on both runs (2026-12-14).
 
 ## Status upstream
 
@@ -31,6 +31,8 @@ Not released yet. Nothing to report; a true positive of AIRLean on the latest re
 
 ## How found
 
-`airlean check -- python d/losses_direct.py` (kl/js forward and backward at V 333, 4101, 8192):
+`airlean check` on a local driver invoking `kl_div_loss` / `js_div_loss` forward and backward at
+V = 333, 4101, 8192 (also reproducible via `airlean check -- python mlxlm-kl-js-loss-threadgroup-race/repro.py`):
 12 DEFINITE `race` findings, one per kernel and shape, "write at line 152 vs read at line 128, same
-threadgroup, no barrier in between" (`losses.py:105` write of the sums vs the read of the maxima).
+threadgroup, no barrier in between" (compiled Metal lines 152 and 128, corresponding to the
+`losses.py:105` write of the sums vs the read of the maxima).

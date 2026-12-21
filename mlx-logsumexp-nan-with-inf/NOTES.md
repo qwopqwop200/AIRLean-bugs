@@ -12,7 +12,7 @@ At most this deserves a low-priority, backend-independent issue ("logsumexp drop
 - `mlx-logsumexp-float32-special-8d7526c1` (confirmed): f32[513] containing 3 +inf, 3 -inf and 4 NaN. GPU returns inf, CPU returns NaN.
 - `mlx-logsumexp-bfloat16-special-59525a5e` (suspect, run 0325b): the fuzzer already found the same behaviour on the CPU.
 
-## Behaviour (`repro.py`; `output_mlx0325.txt`, `output_mlx0324.txt`, identical on 0.32.5 and 0.32.4)
+## Behaviour (`repro.py`; `output_mlx0325.txt`, `output_mlx0324.txt`, `output_mlxmain_b38ebf4.txt` — identical on 0.32.4, 0.32.5, and main `b38ebf4`)
 
 | Input | numpy | MLX GPU | MLX CPU |
 |---|---|---|---|
@@ -35,12 +35,9 @@ PyTorch 2.15 returns NaN on both CPU and MPS for [inf, nan], [-inf, nan] and [na
 
 `lse_ref` in `airlean/fuzz/ops_reduce.py` forces NaN for every row containing NaN. That is numpy's semantics, which MLX does not document. Condition 3 ("CPU backend passes") held only by accident of order: the same rule class fails on the CPU for [inf, nan]. A per-input CPU check cannot catch a convention that depends on position.
 
-## Proposed fuzzer fix
+## Fuzzer fix (applied)
 
-In `airlean/fuzz/ops_reduce.py::lse_ref`, for `lib == "mlx"` only, change the expected value for rows that contain NaN **and** ±inf:
-- Mark them as an accepted-alternatives value, `{'any_of': [nan, +inf, -inf]}`, using the same mechanism as the SDPA fully-masked-row conventions.
-- Or classify them as `kind='semantics'` (soft, never CONFIRMED).
-
-Rows with NaN and no inf must stay strict (NaN expected). Both backends propagate NaN there, and losing that would be a real bug.
-
-Optionally, add a once-per-op "convention probe": evaluate [inf, nan], [nan, inf] and [-inf, nan] on the CPU backend. If the CPU drops NaN in any of them, treat NaN-with-inf rows as convention.
+Implemented in `airlean/fuzz/ops_reduce.py` (`_lse_nan_inf_rows` and `lse_check`, lines 275-317):
+for `lib == "mlx"` only, reduced rows containing both NaN and ±inf are treated as loose/accepted
+alternatives (`{'any_of': [nan, +inf, -inf]}`), flagging only if the output is finite. Rows with
+NaN and no inf remain strict (NaN expected), since both backends propagate NaN there.

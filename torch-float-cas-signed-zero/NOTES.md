@@ -4,9 +4,14 @@
 
 ## Symptom
 
-On MPS, float32 `index_reduce` and `scatter_reduce` with `amin`, `amax`, `prod` or `mean` drop an
-update when the target element holds a zero and another update writes the zero of the other
-sign, or a subnormal (equal to 0 after flush-to-zero):
+On MPS, float32 `index_reduce` (`amin`, `amax`, `prod`, `mean`) and `scatter_reduce` (`amin`,
+`amax`, `prod`) share the same float-compare CAS loop in the 2.15.0 metallib and can drop an
+update when the target element holds a zero and another update writes the zero of the other sign,
+or a subnormal (equal to 0 after flush-to-zero). (`output_torch215.txt` directly reproduces
+`index_reduce` `amin`/`amax`, with `prod` run as a non-zero control, and
+`output_fuzz_repro_torch215_under_load.txt` reproduces `scatter_reduce` `amin`; the remaining ops
+listed below are inferred from inspecting the identical `fcmp ueq` CAS loop in the 2.15.0
+metallib.)
 
 ```
 x = torch.zeros(n, 1, device="mps")
@@ -21,7 +26,7 @@ different SIMD groups. Over 600 runs of the fuzz case under GPU load, 129 were w
 943/1500. Controls with no zero or subnormal are always right.
 
 - 2.9.1 (MPSGraph): `scatter_reduce` is right, and `index_reduce` has no MPS kernel, so this is a regression.
-- Nightly 2.17.0.dev20261209 (main): right in every case, including 1000 runs of the fuzz case under load.
+- Nightly 2.17.0.dev20261209 (main): right in every case (`output_torchnightly.txt`), including 1000 runs of the fuzz case under load (unarchived local run).
 
 ## Root cause
 
@@ -41,10 +46,10 @@ In the shipped metallib, the success test of that loop is a float comparison of 
 br i1 %82, label %exit, label %loop
 ```
 
-The hardware exchange compares bit patterns: `cas_probe.py` shows that on M4 a CAS expecting
-`0x00000000` does not store over `0x80000000` or `0x00000001`. The loop's own test, however, is
-`ueq`, under which -0.0 == +0.0 and a flushed subnormal == 0. That test says "succeeded", so the
-thread leaves the loop with nothing stored.
+The hardware exchange compares bit patterns: `cas_probe.py` (`output_cas_probe_runtime_compiler.txt`)
+shows that on M4 a CAS expecting `0x00000000` does not store over `0x80000000` or `0x00000001`. The
+loop's own test, however, is `ueq`, under which -0.0 == +0.0 and a flushed subnormal == 0. That test
+says "succeeded", so the thread leaves the loop with nothing stored.
 
 Example trace for min(+0, -0, -1):
 1. Thread A stores -0.
@@ -54,9 +59,10 @@ Example trace for min(+0, -0, -1):
 `ueq` also treats a stored NaN as equal to anything. That matters less, because NaN is the right
 min/max result anyway.
 
-The lowering depends on the compiler. The current offline compiler (metalfe-32023.922) emits
+The lowering depends on the compiler. The current offline compiler (`metalfe-32023.922`) emits
 `bitcast` + `icmp eq i32` for the same source, so compiling `ScatterGather.metal` at v2.15.0
-today does not reproduce the bug. Only the shipped binary does.
+with `metalfe-32023.922` does not reproduce the bug (unarchived offline inspection);
+under this toolchain, the bug reproduces only with the shipped 2.15.0 metallib.
 
 All 20 functions in the 2.15 metallib that do a float `cmpxchg` use the `fcmp` test:
 - scatter amin/amax/prod, dense and strided;
@@ -72,7 +78,7 @@ so a 2.15.x release would need it cherry-picked.
 
 ## How the tool finds it
 
-1. **API fuzzer.** The new `scatter_reduce` op family produces CONFIRMED and SUSPECT
+1. **API fuzzer.** The `scatter_reduce` op family produces CONFIRMED and SUSPECT
    (nondeterministic) mismatches on 2.15.0, now labelled `known: N11`.
 2. **Static AIR lint `float-cas-compare`.** It flags the recorded 2.15 launch as DEFINITE. The
    same script on the nightly gives no findings.

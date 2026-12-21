@@ -6,7 +6,8 @@ gather_mm", merged 2026-12-09 and not in a release yet. No separate issue is nee
 metamorphic layout oracle (`airlean dev fuzz --oracle metamorphic`, `flip2` layout, which reverses an
 axis of an MLX operand: a negative stride).
 
-Apple M4 Pro, macOS 27.2. Outputs: `output_mlx0325.txt`, `output_mlx_main_14e9a56.txt`.
+Apple M4 Pro, macOS 27.2. Outputs: `output_mlx0325.txt` (reproduced), `output_mlx_main_14e9a56.txt`
+and `output_mlxmain_b38ebf4.txt` (fixed, 0 wrong on all cases).
 
 ## Symptom
 
@@ -18,7 +19,8 @@ On the GPU, results are wrong for some batches when an operand has a negative st
 - the bias `c` of `addmm` on the steel GEMM path (float32 and float16): up to 7040/16384
   elements wrong;
 - `gather_mm` with `b` reversed along its expert (batch) axis: wrong even with one batch dim
-  (the campaign case: 1980/3267 elements wrong, `b[::-1]` of shape (3, 64, 33)).
+  (`output_mlx0325.txt`: 2360/3267 elements wrong, max error 92 for `b[::-1]` of shape (3, 64, 33);
+  the original fuzz finding saw 1980/3267 wrong on the same shape with different random inputs).
 
 Plain matmul / addmm with one batch dimension (3-D operands) are correct. The CPU stream is correct.
 

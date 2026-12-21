@@ -49,15 +49,16 @@ Fix options:
 
 ## Evidence
 
-`repro.py` (exit 1 when the exception reproduces):
+`repro.py` (exit 1 when the exception reproduces; exit 2 `cannot_run` when `_ctc_loss` is
+unimplemented on MPS):
 
 | version | f16 none/sum | f16 mean | bf16 none/sum | bf16 mean | f32 | exit |
 |---|---|---|---|---|---|---|
 | 2.15.0 | OK | NotImplementedError | OK | NotImplementedError | OK | 1 |
-| 2.9.1 | `_ctc_loss` not implemented on MPS | - | - | - | - | 0 |
+| 2.9.1 | `_ctc_loss` not implemented on MPS | - | - | - | - | 2 (`cannot_run`; archived `output_torch291.txt` predates `repro_contract.py`) |
 | 2.17.0.dev20261209 | OK | NotImplementedError | OK | NotImplementedError | OK | 1 |
 
-## Upstream search (read-only, 2026-12-10)
+## Upstream search (2026-12-10)
 
 - `"tensor_cpu not implemented for 'Half'"`: no results.
 - `"ctc_loss bfloat16"`: issue #187089 (open) and PR #187101 (closed, unmerged).

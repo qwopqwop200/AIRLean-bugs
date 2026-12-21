@@ -1,12 +1,12 @@
 # PyTorch MPS: `hardtanh` / `relu6` backward passes the gradient at the clamp boundaries
 
-Classification: NEW for the 2.15 release line (wrong gradients, silent); fixed on main as a side
-effect of a performance PR that has no issue and does not describe the behaviour change (the same
-situation as N33).
+Classification: previously unreported bug affecting PyTorch 2.9.1 and 2.15.0 (silent wrong
+gradients at clamp boundaries). Fixed on main by PR #200791 (closing #200790), a
+performance-focused refactor that does not mention the boundary-gradient change.
 
-Versions: PyTorch 2.9.1 and **2.15.0 (latest release)**: wrong. Nightly 2.17.0.dev20261209:
-correct. Apple M4 Pro, macOS 27.2. Outputs: `output_torch215.txt` (run twice, identical),
-`output_torch291.txt`, `output_torchnightly.txt`.
+Versions: PyTorch 2.9.1 and **2.15.0** (latest release as of 2026-12-10): wrong. Nightly
+2.17.0.dev20261209: correct. Apple M4 Pro, macOS 27.2. Outputs: `output_torch215.txt` (run twice,
+identical), `output_torch291.txt`, `output_torchnightly.txt`.
 
 ## Symptom
 
@@ -22,8 +22,8 @@ bfloat16:
                     mps grad [1, 1, 1, 1, 1, 0, 0]      (x = -1.0, 1.0)
 
 The forward is correct. Exact boundary values are not rare for `relu6`: an input that is exactly
-0 (after a ReLU, zero padding, masked or sparse features) lets the gradient through on MPS. In the
-repro, `relu6(relu(x)) @ w` with 13 exact zeros among 32 inputs gives 13 wrong input-gradient
+0 (after a ReLU, zero padding, masked or sparse features) lets the gradient through on MPS. In
+`repro.py`, `relu6(relu(x)) @ w` with 13 exact zeros among 32 inputs gives 13 wrong input-gradient
 entries (max error 2.96) on 2.15; nightly matches the CPU.
 
 ## Root cause
@@ -51,10 +51,9 @@ Low-medium: silent gradient differences between MPS and CPU/CUDA for ReLU6/Hardt
 
 ## How it was found
 
-New activation-backward sweep (every `F.*` activation with parameters, float32/float16/bfloat16,
-contiguous/transposed/strided, MPS autograd vs CPU float64 autograd from the same rounded inputs,
-a scratch script, not kept): `relu6` and `hardtanh` were the
-only mismatches beyond rounding on 2.15.0, besides a bfloat16 `threshold` difference that MPS
-shares with CUDA (both round the threshold scalar to bfloat16; only the CPU compares in float), so
-that one is not an MPS bug. Upstream (read-only search, 2026-12-10): no issue about the boundary
-gradient on MPS; #200790 / #200791 are the migration that fixed it.
+Activation-backward sweep (every `F.*` activation with parameters, float32/float16/bfloat16,
+contiguous/transposed/strided; MPS autograd vs CPU float64 autograd from the same rounded inputs):
+`relu6` and `hardtanh` were the only mismatches beyond rounding on 2.15.0, besides a bfloat16
+`threshold` difference that MPS shares with CUDA (both round the threshold scalar to bfloat16; only
+the CPU compares in float), so that one is not an MPS bug. Upstream search (2026-12-10): no issue
+about the boundary gradient on MPS; #200790 / #200791 are the migration that fixed it.
